@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auditor Interativo WebGL — Modo Dumb (SPHY CSV/JSON)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Chakra Petch', 'Segoe UI', 'system-ui', 'sans-serif'],
+            mono: ['Share Tech Mono', 'Courier New', 'monospace'],
+            disp: ['Michroma', 'Chakra Petch', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            lab: {
+              bg: '#02040a',
+              panel: '#050c18',
+              card: '#0a1626',
+              border: '#16384a',
+              accent: '#1fe6ff',
+              ok: '#00ff66',
+              warn: '#ffc43d',
+              err: '#ff0055',
+            },
+            slate: { 700: '#1c3b52', 800: '#10243a', 900: '#07111f', 950: '#030811' },
+            sky:     { 300: '#8af3ff', 400: '#1fe6ff', 500: '#19c8e0' },
+            emerald: { 300: '#7dffb0', 400: '#00ff66', 500: '#00d957' },
+            amber:   { 300: '#ffe08a', 400: '#ffc43d', 500: '#f0a800' },
+            rose:    { 200: '#ffc2d4', 300: '#ff8fb0', 400: '#ff4d86', 500: '#ff0055' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    canvas#glCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #38bdf8;
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      border: 2px solid #090d16;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background-color: #7dd3fc;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #243247;
+      border-radius: 9999px;
+    }
+
+    /* ============================================================
+       TEMA SPHY · HUD NEON (mesma identidade do painel Akashic)
+       void #02040a · ciano #1fe6ff · menta #00ff66 · âmbar #ffc43d · magenta #ff0055
+       Michroma = display · Chakra Petch = interface · Share Tech Mono = dados
+       ============================================================ */
+    :root {
+      --void:#02040a; --cyan:#1fe6ff; --mint:#00ff66; --red:#ff0055; --amber:#ffc43d; --violet:#a98bff;
+      --dim:#86a3c0; --hair:rgba(120,230,255,.16); --edge:rgba(120,230,255,.6);
+      --disp:'Michroma','Chakra Petch',system-ui,sans-serif;
+    }
+    body {
+      background-color: var(--void);
+      background-image: radial-gradient(ellipse 90% 45% at 50% 0%, rgba(31,230,255,.10), transparent 70%),
+                        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(169,139,255,.07), transparent 70%);
+      background-attachment: fixed;
+      font-family: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+    }
+    .font-mono { font-synthesis: none; letter-spacing: .02em; }
+    /* linhas de varredura CRT sobre tudo (não interativas) */
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:60; mix-blend-mode:overlay;
+      background:repeating-linear-gradient(0deg, rgba(255,255,255,.024) 0 1px, transparent 1px 3px);
+    }
+
+    /* painéis: colchetes de canto em vez de cantos arredondados */
+    #statusBanner, #controlsBar, main > aside > div {
+      background-image:
+        linear-gradient(var(--edge),var(--edge)), linear-gradient(var(--edge),var(--edge)),
+        linear-gradient(var(--edge),var(--edge)), linear-gradient(var(--edge),var(--edge)),
+        linear-gradient(var(--edge),var(--edge)), linear-gradient(var(--edge),var(--edge)),
+        linear-gradient(var(--edge),var(--edge)), linear-gradient(var(--edge),var(--edge)),
+        linear-gradient(180deg, rgba(31,230,255,.07), transparent 40%);
+      background-size: 16px 1.5px, 1.5px 16px, 16px 1.5px, 1.5px 16px, 16px 1.5px, 1.5px 16px, 16px 1.5px, 1.5px 16px, 100% 100%;
+      background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right, 0 0;
+      background-repeat: no-repeat;
+      border-color: var(--hair) !important; border-radius: 3px !important;
+      box-shadow: 0 0 40px rgba(31,230,255,.05), inset 0 0 30px rgba(31,230,255,.025);
+    }
+    header { border-bottom-color: var(--hair) !important;
+      box-shadow: 0 1px 0 rgba(31,230,255,.18), 0 12px 40px rgba(31,230,255,.05); }
+
+    /* título e cabeçalhos de painel */
+    header h1 { font-family: var(--disp) !important; font-weight: 400 !important; letter-spacing: .05em;
+      color: #e9fbff !important; text-shadow: 0 0 18px rgba(31,230,255,.55); white-space: normal !important;
+      font-size: clamp(12px, 3.4vw, 17px) !important; line-height: 1.25; }
+    main > aside h2 { font: 600 11px 'Chakra Petch', sans-serif; letter-spacing: .1em; min-width: 0; text-transform: uppercase; color: var(--cyan) !important; }
+    header > div > div:first-child > div:first-child { box-shadow: 0 0 18px rgba(31,230,255,.25); border-radius: 3px; }
+
+    /* cartões de valores: régua lateral em vez de caixas */
+    main > aside dl > div, main > aside .grid-cols-2 > div {
+      border: 0 !important; border-left: 2px solid rgba(31,230,255,.55) !important; border-radius: 0 !important;
+      background: linear-gradient(90deg, rgba(31,230,255,.09), transparent) !important;
+    }
+    .bg-\[\#090e1a\] { background-color: #030a14 !important; }
+    .bg-\[\#050811\] { background-color: var(--void) !important; }
+
+    /* botões: primários em ciano com chanfro; secundários em vidro */
+    header button, #controlsBar button, #emptyOverlay button { border-radius: 2px !important; font-family: 'Chakra Petch', sans-serif; letter-spacing: .04em; }
+    #btnAddCsv, #btnOverlayAddCsv, #btnPlayPause {
+      background: linear-gradient(100deg, #19c8e0, #1fe6ff) !important; color: #02141a !important; font-weight: 700 !important;
+      border: 0 !important; box-shadow: 0 0 22px rgba(31,230,255,.35);
+      clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+    }
+    #btnAddCsv:hover:not(:disabled), #btnOverlayAddCsv:hover:not(:disabled), #btnPlayPause:hover:not(:disabled) { filter: brightness(1.15); }
+    header button:not(#btnAddCsv):hover:not(:disabled), #controlsBar button:not(#btnPlayPause):hover:not(:disabled), #btnOverlaySample:hover {
+      border-color: var(--edge) !important; box-shadow: 0 0 18px rgba(31,230,255,.2); color: #fff;
+    }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    #btnAddCsv:focus-visible, #btnOverlayAddCsv:focus-visible, #btnPlayPause:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #fff; }
+    input[type="checkbox"] { accent-color: var(--cyan); }
+
+    /* sliders: régua fina com losango */
+    input[type="range"]::-webkit-slider-runnable-track { height: 2px; border-radius: 0; background: linear-gradient(90deg, rgba(31,230,255,.75), rgba(31,230,255,.14)); }
+    input[type="range"]::-moz-range-track { height: 2px; background: rgba(31,230,255,.3); }
+    input[type="range"]::-webkit-slider-thumb { margin-top: -6px; height: 14px; width: 14px; border: 0; border-radius: 1px;
+      background-color: var(--cyan); transform: rotate(45deg); box-shadow: 0 0 12px var(--cyan); }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: rotate(45deg) scale(1.15); background-color: #8af3ff; }
+    input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 1px; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+
+    /* status */
+    #auditOverallBadge, #manifestStatusBadge, #fileFormatBadge, #statFrameBadge { white-space: nowrap; flex-shrink: 0; }
+    #statusDot { box-shadow: 0 0 10px rgba(31,230,255,.7); animation: sphyBeat 1.4s ease-in-out infinite; }
+    @keyframes sphyBeat { 50% { opacity: .3; transform: scale(.7); } }
+
+    /* ===== PALCO: o instrumento principal ===== */
+    #dropZone { border-color: rgba(120,230,255,.35) !important; border-radius: 3px !important;
+      box-shadow: 0 0 60px rgba(31,230,255,.10), inset 0 0 0 1px rgba(31,230,255,.05); }
+    #dropZone::before {   /* colchetes de mira nos cantos */
+      content:""; position:absolute; inset:7px; pointer-events:none; z-index:1;
+      background-image:
+        linear-gradient(var(--cyan),var(--cyan)), linear-gradient(var(--cyan),var(--cyan)),
+        linear-gradient(var(--cyan),var(--cyan)), linear-gradient(var(--cyan),var(--cyan)),
+        linear-gradient(var(--cyan),var(--cyan)), linear-gradient(var(--cyan),var(--cyan)),
+        linear-gradient(var(--cyan),var(--cyan)), linear-gradient(var(--cyan),var(--cyan));
+      background-size: 22px 2px, 2px 22px, 22px 2px, 2px 22px, 22px 2px, 2px 22px, 22px 2px, 2px 22px;
+      background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right;
+      background-repeat: no-repeat; opacity: .8; filter: drop-shadow(0 0 4px rgba(31,230,255,.8));
+    }
+    #dropZone::after {    /* vinheta; vira também uma varredura ciano enquanto reproduz */
+      content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
+      background: radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(2,4,10,.65) 100%);
+    }
+    #dropZone.playing::after {
+      background-image: linear-gradient(90deg, transparent, rgba(31,230,255,.06) 60%, rgba(31,230,255,.38) 99%, transparent 100%),
+                        radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(2,4,10,.65) 100%);
+      background-size: 16% 100%, 100% 100%; background-repeat: no-repeat;
+      animation: sphySweep 5.5s linear infinite;
+    }
+    @keyframes sphySweep { from { background-position: -20% 0, 50% 50%; } to { background-position: 120% 0, 50% 50%; } }
+    #dropZone > div.absolute { z-index: 2; }
+    #hudBigFrameWrap { position:absolute; left:16px; bottom:24px; pointer-events:none; line-height:1; z-index:2; }
+    .hud-cap { font:600 9.5px 'Chakra Petch', sans-serif; letter-spacing:.22em; color:var(--dim); margin-bottom:5px; }
+    #hudBigFrame { font-family: var(--disp); font-size: clamp(26px, 5vw, 48px); color: rgba(31,230,255,.14);
+      -webkit-text-stroke: 1px rgba(31,230,255,.9); text-shadow: 0 0 24px rgba(31,230,255,.45); }
+    #axisTicks { position:absolute; left:0; right:0; bottom:4px; display:flex; justify-content:space-between; padding:0 14px;
+      font:9.5px 'Share Tech Mono', monospace; color:rgba(138,243,255,.6); pointer-events:none; z-index:2; }
+    #emptyOverlay h2 { font-family: var(--disp); font-weight: 400; letter-spacing: .05em; text-shadow: 0 0 22px rgba(31,230,255,.5); }
+    @media (prefers-reduced-motion: reduce) { #statusDot, #dropZone.playing::after { animation: none; } }
+
+    /* ============================================================
+       MOBILE / TELAS ESTREITAS: layout empilhado automático
+       1) gráfico WebGL fixo no topo
+       2) ferramentas de arquivo (cabeçalho) + status
+       3) controles de reprodução
+       4) painéis de auditoria
+       ============================================================ */
+    html { -webkit-text-size-adjust: 100%; }
+    @media (max-width: 1023px), (max-height: 500px) {
+      :root { --stage-h: 42vh; }
+      @supports (height: 1dvh) { :root { --stage-h: 42dvh; } }
+      html { overflow-x: hidden; }
+
+      /* main/section "somem" do fluxo: seus filhos viram itens da coluna do body */
+      main, main > section { display: contents !important; }
+
+      #dropZone {
+        order: 0; position: sticky !important; top: 0; z-index: 20;
+        height: clamp(220px, var(--stage-h), 480px) !important; min-height: 0 !important;
+        border-radius: 0 !important; border-width: 0 0 1px 0 !important;
+        box-shadow: 0 8px 24px rgba(2, 6, 14, .75);
+      }
+      canvas#glCanvas { touch-action: pan-y; }
+
+      header { order: 1; position: static !important; z-index: auto !important; }
+      #statusBannerContainer { order: 2; padding-bottom: 12px; }
+      #controlsBar { order: 3; margin: 0 16px 12px; }
+      main > aside { order: 4; margin: 0 16px 20px; padding-bottom: max(0px, env(safe-area-inset-bottom)); }
+
+      /* overlays do gráfico: legenda desce para o canto inferior e não colide com o HUD */
+      #hudRightOverlay { top: auto !important; bottom: 24px; right: 10px !important; }
+      #emptyOverlay { padding: 10px !important; overflow: hidden; }
+      #emptyOverlay > div:first-child { display: none; }
+      #emptyOverlay h2 { font-size: 14px; margin-bottom: 4px; }
+      #emptyOverlay p { font-size: 11px; line-height: 1.35; margin-bottom: 10px; }
+      #emptyOverlay button { padding: 8px 14px; font-size: 13px; }
+
+      /* textos longos podem quebrar linha em vez de ficarem cortados */
+      header p.truncate, #statusText { white-space: normal; }
+      #statusBanner > div:first-child { align-items: flex-start; }
+      #fileFormatBadge, #statusMeta { white-space: nowrap; }
+
+      /* evita o zoom automático do iOS ao focar campos */
+      input[type="number"], select { font-size: 16px !important; }
+      input[type="range"] { height: 28px; }
+    }
+    @media (max-height: 500px) { :root { --stage-h: 64vh; } @supports (height: 1dvh) { :root { --stage-h: 64dvh; } } }
+    @media (pointer: coarse) {
+      input[type="range"]::-webkit-slider-thumb { height: 18px; width: 18px; margin-top: -8px; }
+    }
+    @media (max-width: 480px) {
+      #controlsBar button { flex: 1 1 auto; }
+      #btnPlayPause { min-width: 0 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-lab-bg text-slate-200 selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Entradas ocultas de arquivo para CSV e Manifesto JSON -->
+  <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+  <input id="manifestFileInput" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Cabeçalho superior do Laboratório / Auditor -->
+  <header class="border-b border-lab-border bg-lab-panel/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-400/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="9.5" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="11" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+            <path d="M3 12h18M12 3v18" stroke-opacity="0.25" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+              Auditor Interativo WebGL
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              MODO DUMB ESTRITO
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">
+            Visualização bruta (<code class="font-mono text-slate-300">frame, p_id, x, y, phi, sha256_integrity</code> ou <code class="font-mono text-slate-300">frame_idx, x, y, s_phi</code>) em streaming sem núcleo matemático.
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles de ingestão segura + Ações principais -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-lab-card border border-lab-border text-xs text-slate-300" title="Limite de linhas ingeridas para arquivos CSV grandes (~700 MB)">
+          <span class="text-slate-400">Máx. linhas:</span>
+          <input
+            id="maxRowsInput"
+            type="number"
+            min="1000"
+            max="20000000"
+            step="50000"
+            value="600000"
+            class="w-24 bg-slate-950/80 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-xs text-sky-300 focus:outline-none focus:border-sky-400"
+          />
+        </label>
+
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-lab-card border border-lab-border text-xs text-slate-300" title="1 = lê todos os frames; 2 = 1 a cada 2 frames, etc.">
+          <span class="text-slate-400">Passo frame:</span>
+          <input
+            id="frameStrideInput"
+            type="number"
+            min="1"
+            max="500"
+            step="1"
+            value="1"
+            class="w-14 bg-slate-950/80 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-xs text-sky-300 focus:outline-none focus:border-sky-400"
+          />
+        </label>
+
+        <button
+          id="btnAddCsv"
+          type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-sm cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+          </svg>
+          <span>Adicionar CSV</span>
+        </button>
+
+        <button
+          id="btnCancelLoad"
+          type="button"
+          class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 transition cursor-pointer"
+        >
+          <span>Cancelar</span>
+        </button>
+
+        <button
+          id="btnAddManifest"
+          type="button"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-lab-card hover:bg-slate-800 text-slate-200 border border-lab-border transition cursor-pointer"
+          title="Opcional: carregar sphy_manifest.json para conferir hashes SHA-256 por frame"
+        >
+          <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </svg>
+          <span>Manifesto JSON</span>
+        </button>
+
+        <button
+          id="btnSampleCsv"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-lab-card hover:bg-slate-800 text-slate-300 border border-lab-border transition cursor-pointer"
+          title="Gera uma amostra tabular bruta em memória para teste rápido sem física"
+        >
+          <span>Amostra CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Faixa de feedback / status e progresso de streaming -->
+  <div id="statusBannerContainer" class="max-w-[1600px] w-full mx-auto px-4 pt-3">
+    <div id="statusBanner" class="rounded-lg border border-lab-border bg-lab-panel px-3.5 py-2.5 text-xs sm:text-sm flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+          <span id="statusText" class="text-slate-300 truncate">
+            Aguardando arquivo CSV via botão <strong>Adicionar CSV</strong> ou arraste e solte na área de auditoria.
+          </span>
+        </div>
+        <span id="statusMeta" class="font-mono text-xs text-slate-400 shrink-0">0 registros</span>
+      </div>
+      <!-- Barra de progresso para arquivos grandes -->
+      <div id="progressBarWrap" class="hidden w-full h-1.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+        <div id="progressBarFill" class="h-full bg-sky-400 transition-all duration-100" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Área principal responsiva: Viewport WebGL à esquerda/centro e Painel de Auditoria à direita -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- Coluna Principal: Canvas WebGL + Controles de Reprodução -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <!-- Contêiner do Canvas com suporte a Drag-and-Drop -->
+      <div
+        id="dropZone"
+        class="relative w-full h-[54vh] sm:h-[60vh] lg:h-[66vh] min-h-[340px] rounded-xl overflow-hidden border border-lab-border bg-[#050811] shadow-inner select-none"
+      >
+        <canvas id="glCanvas"></canvas>
+
+        <!-- Overlay superior esquerdo: identificação do frame e modo dumb -->
+        <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2">
+          <div class="px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-800/90 backdrop-blur-sm font-mono text-xs text-slate-200">
+            FRAME <span id="hudFrameIdx" class="text-sky-400 font-semibold">—</span>
+          </div>
+          <div class="px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-800/90 backdrop-blur-sm font-mono text-xs text-slate-300">
+            PONTOS <span id="hudPointCount" class="text-white font-semibold">0</span>
+          </div>
+          <div id="hudShaBadge" class="hidden px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-800/90 backdrop-blur-sm font-mono text-xs">
+            SHA-256: <span id="hudShaStatus">—</span>
+          </div>
+        </div>
+
+        <!-- Overlay superior direito: escala bruta de phi / s_phi e dica de clique -->
+        <div id="hudRightOverlay" class="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-1.5">
+          <div class="px-2.5 py-1.5 rounded-md bg-slate-950/80 border border-slate-800/90 backdrop-blur-sm font-mono text-[11px] text-slate-300 flex items-center gap-2">
+            <span id="hudScalarName" class="text-slate-400">phi / s_phi</span>
+            <span id="hudMinSphi" class="text-sky-300">min</span>
+            <span class="w-16 h-2 rounded-sm inline-block" style="background: linear-gradient(90deg, #5b4dff, #1fe6ff, #ffc43d, #ff3b4e);"></span>
+            <span id="hudMaxSphi" class="text-amber-300">max</span>
+          </div>
+          <div class="hidden sm:block px-2 py-0.5 rounded bg-slate-950/70 text-[11px] text-slate-400 font-mono">
+            Clique no canvas para inspecionar registro bruto próximo
+          </div>
+        </div>
+
+        <!-- Leitura grande do frame + marcas do eixo normalizado [0..1] -->
+        <div id="hudBigFrameWrap" aria-hidden="true">
+          <div class="hud-cap">FRAME</div>
+          <div id="hudBigFrame">—</div>
+        </div>
+        <div id="axisTicks" aria-hidden="true"><span>0.0</span><span>x · 0.5</span><span>1.0</span></div>
+
+        <!-- Estado vazio / Drag and Drop overlay -->
+        <div
+          id="emptyOverlay"
+          class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/65 backdrop-blur-[2px] transition-opacity"
+        >
+          <div class="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-center mb-3">
+            <svg class="w-7 h-7 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 16V4m0 0l-4 4m4-4l4 4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" />
+            </svg>
+          </div>
+          <h2 class="text-base sm:text-lg font-semibold text-white mb-1">
+            Nenhum CSV carregado
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 max-w-md mb-4">
+            Clique em <strong class="text-slate-200">Adicionar CSV</strong> para carregar seu arquivo
+            (<code class="font-mono text-sky-300">frame, p_id, x, y, phi, sha256_integrity</code> ou <code class="font-mono text-sky-300">frame_idx, x, y, s_phi</code>) em streaming seguro.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button
+              id="btnOverlayAddCsv"
+              type="button"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-sky-500 hover:bg-sky-400 text-slate-950 transition cursor-pointer"
+            >
+              Adicionar CSV
+            </button>
+            <button
+              id="btnOverlaySample"
+              type="button"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-lab-card hover:bg-slate-800 text-slate-200 border border-lab-border transition cursor-pointer"
+            >
+              Carregar Amostra Bruta
+            </button>
+          </div>
+        </div>
+
+        <!-- Feedback visual ao arrastar arquivo sobre o canvas -->
+        <div
+          id="dragActiveOverlay"
+          class="pointer-events-none hidden absolute inset-0 bg-sky-500/15 border-2 border-dashed border-sky-400 flex items-center justify-center backdrop-blur-[1px]"
+        >
+          <div class="px-4 py-2.5 rounded-xl bg-slate-950/90 border border-sky-400/50 text-sky-200 font-medium text-sm">
+            Solte o arquivo .CSV ou .JSON para auditar
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de controles de reprodução, navegação de frames e modos de visualização bruta -->
+      <div id="controlsBar" class="rounded-xl border border-lab-border bg-lab-panel p-3.5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Botões de transporte: Anterior, Play/Pause, Próximo -->
+          <div class="flex items-center gap-2">
+            <button
+              id="btnPrevFrame"
+              type="button"
+              disabled
+              class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-lab-card hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-lab-border transition cursor-pointer"
+              title="Frame anterior"
+            >
+              ← Anterior
+            </button>
+            <button
+              id="btnPlayPause"
+              type="button"
+              disabled
+              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:pointer-events-none text-slate-950 transition cursor-pointer min-w-[104px]"
+            >
+              ▶ Reproduzir
+            </button>
+            <button
+              id="btnNextFrame"
+              type="button"
+              disabled
+              class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-lab-card hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-lab-border transition cursor-pointer"
+              title="Próximo frame"
+            >
+              Próximo →
+            </button>
+          </div>
+
+          <!-- Velocidade de reprodução e tamanho do ponto -->
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="flex items-center gap-2 text-slate-300">
+              <span class="text-slate-400">Velocidade:</span>
+              <select
+                id="speedSelect"
+                class="bg-lab-card border border-lab-border rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:outline-none focus:border-sky-400"
+              >
+                <option value="5">5 fps</option>
+                <option value="15">15 fps</option>
+                <option value="30" selected>30 fps</option>
+                <option value="60">60 fps</option>
+                <option value="120">120 fps</option>
+              </select>
+            </label>
+
+            <label class="flex items-center gap-2 text-slate-300">
+              <span class="text-slate-400">Ponto:</span>
+              <input id="pointSizeSlider" type="range" min="1" max="10" step="0.5" value="3.5" class="w-20" />
+              <span id="pointSizeLabel" class="font-mono text-sky-300 w-7 text-right">3.5</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Scrubber / Slider de frame -->
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs text-slate-400 shrink-0">frame</span>
+          <input
+            id="frameSlider"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            disabled
+            class="w-full"
+          />
+          <span id="framePositionLabel" class="font-mono text-xs text-slate-300 shrink-0 w-24 text-right">
+            0 / 0
+          </span>
+        </div>
+
+        <!-- Opções de realce de anomalias e faixa normal -->
+        <div class="pt-2 border-t border-lab-border/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200">
+              <input
+                id="chkHighlightAnomalies"
+                type="checkbox"
+                checked
+                class="rounded border-slate-600 bg-lab-card text-sky-400 focus:ring-sky-400"
+              />
+              <span>Destacar anomalias (fora de [0..1], não-finitos ou escalar extremo)</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200">
+              <input
+                id="chkShowBoundsGuide"
+                type="checkbox"
+                checked
+                class="rounded border-slate-600 bg-lab-card text-sky-400 focus:ring-sky-400"
+              />
+              <span>Guia de referência [0.0 .. 1.0]</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 font-mono text-slate-400">
+            <span>Limiar |phi| &gt;</span>
+            <input
+              id="sphiThresholdInput"
+              type="number"
+              step="0.1"
+              value="2.0"
+              class="w-20 px-2 py-1 rounded bg-lab-card border border-lab-border text-slate-100 text-xs focus:outline-none focus:border-sky-400"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Coluna Lateral: Métricas Estatísticas, Integridade, SHA-256 e Inspetor de Registro -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <!-- Resumo do Arquivo Carregado -->
+      <div class="rounded-xl border border-lab-border bg-lab-panel p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-semibold text-white">Resumo do Dataset Bruto</h2>
+          <span id="fileFormatBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-lab-card border border-lab-border text-slate-400">
+            CSV
+          </span>
+        </div>
+        <dl class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5">
+            <dt class="text-slate-400">Arquivo</dt>
+            <dd id="metaFileName" class="font-mono text-slate-100 truncate mt-0.5" title="—">—</dd>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5">
+            <dt class="text-slate-400">Linhas Ingeridas</dt>
+            <dd id="metaTotalRows" class="font-mono text-sky-300 font-semibold mt-0.5">0</dd>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5">
+            <dt class="text-slate-400">Frames Únicos</dt>
+            <dd id="metaTotalFrames" class="font-mono text-slate-100 font-semibold mt-0.5">0</dd>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5">
+            <dt class="text-slate-400">Linhas Inválidas CSV</dt>
+            <dd id="metaMalformedRows" class="font-mono text-slate-100 font-semibold mt-0.5">0</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Estatísticas do Frame Atual (min / média / max) -->
+      <div class="rounded-xl border border-lab-border bg-lab-panel p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-semibold text-white">Estatísticas do Frame Atual</h2>
+          <span id="statFrameBadge" class="font-mono text-xs text-sky-400">frame: —</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-mono text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-lab-border text-slate-400">
+                <th class="py-1.5 pr-2 font-medium">Coluna</th>
+                <th class="py-1.5 px-2 font-medium text-right">Mín</th>
+                <th class="py-1.5 px-2 font-medium text-right">Média</th>
+                <th class="py-1.5 pl-2 font-medium text-right">Máx</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-lab-border/60 text-slate-200">
+              <tr>
+                <td class="py-2 pr-2 text-sky-300 font-semibold">x</td>
+                <td id="statXMin" class="py-2 px-2 text-right">—</td>
+                <td id="statXMean" class="py-2 px-2 text-right">—</td>
+                <td id="statXMax" class="py-2 pl-2 text-right">—</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-2 text-sky-300 font-semibold">y</td>
+                <td id="statYMin" class="py-2 px-2 text-right">—</td>
+                <td id="statYMean" class="py-2 px-2 text-right">—</td>
+                <td id="statYMax" class="py-2 pl-2 text-right">—</td>
+              </tr>
+              <tr>
+                <td id="statScalarColLabel" class="py-2 pr-2 text-amber-300 font-semibold">phi</td>
+                <td id="statSMin" class="py-2 px-2 text-right">—</td>
+                <td id="statSMean" class="py-2 px-2 text-right">—</td>
+                <td id="statSMax" class="py-2 pl-2 text-right">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Detecção de Anomalias / Integridade dos Registros no Frame -->
+      <div class="rounded-xl border border-lab-border bg-lab-panel p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-semibold text-white">Auditoria de Valores do Frame</h2>
+          <span id="auditOverallBadge" class="px-2 py-0.5 rounded-full font-mono text-[11px] bg-slate-800 text-slate-300 border border-slate-700">
+            SEM DADOS
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5 flex items-center justify-between">
+            <span class="text-slate-400">NaN / ±Inf</span>
+            <span id="auditNonFinite" class="text-slate-100 font-semibold">0</span>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5 flex items-center justify-between">
+            <span class="text-slate-400">x fora [0..1]</span>
+            <span id="auditOutX" class="text-slate-100 font-semibold">0</span>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5 flex items-center justify-between">
+            <span class="text-slate-400">y fora [0..1]</span>
+            <span id="auditOutY" class="text-slate-100 font-semibold">0</span>
+          </div>
+          <div class="rounded-lg bg-lab-card/80 border border-lab-border/70 p-2.5 flex items-center justify-between">
+            <span class="text-slate-400">|phi| extremo</span>
+            <span id="auditExtremeS" class="text-slate-100 font-semibold">0</span>
+          </div>
+        </div>
+
+        <!-- Lista clicável de até 30 registros anômalos do frame atual -->
+        <div class="mt-3">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+            <span>Amostra de registros anômalos no frame</span>
+            <span id="anomalyListCount" class="font-mono">0</span>
+          </div>
+          <div id="anomalyList" class="max-h-32 overflow-y-auto custom-scroll rounded-lg bg-[#090e1a] border border-lab-border/80 divide-y divide-slate-800/70 font-mono text-[11px]">
+            <div class="p-2.5 text-slate-500">Nenhuma anomalia detectada ou frame não carregado.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verificação SHA-256 (Coluna embutida sha256_integrity ou sphy_manifest.json) -->
+      <div class="rounded-xl border border-lab-border bg-lab-panel p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold text-white">Conferência SHA-256</h2>
+          <span id="manifestStatusBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-lab-card border border-lab-border text-slate-400">
+            CSV / Manifesto
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-2.5 leading-relaxed">
+          Exibe o hash <code class="font-mono text-slate-300">sha256_integrity</code> embutido no CSV (quando presente) ou confere contra <code class="font-mono text-slate-300">sphy_manifest.json</code>.
+        </p>
+
+        <div id="shaDetailsBox" class="rounded-lg bg-[#090e1a] border border-lab-border/80 p-2.5 font-mono text-[11px] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Estado:</span>
+            <span id="shaMatchText" class="text-slate-300 font-semibold">Aguardando dados</span>
+          </div>
+          <div>
+            <span id="shaPrimaryLabel" class="text-slate-500 block">SHA-256 Embutido no Frame (CSV):</span>
+            <span id="shaComputedVal" class="text-sky-300 break-all">—</span>
+          </div>
+          <div>
+            <span id="shaSecondaryLabel" class="text-slate-500 block">Hash no Manifesto / Consistência:</span>
+            <span id="shaManifestVal" class="text-slate-300 break-all">—</span>
+          </div>
+          <div id="shaSummaryRow" class="hidden pt-1 border-t border-slate-800 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Resumo:</span>
+            <span id="shaSummaryCounts" class="text-emerald-300">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inspetor pontual de registro bruto -->
+      <div class="rounded-xl border border-lab-border bg-lab-panel p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold text-white">Inspetor de Registro Bruto</h2>
+          <span class="font-mono text-[11px] text-slate-400">Sem interpolação física</span>
+        </div>
+        <div id="pointInspectorBox" class="rounded-lg bg-[#090e1a] border border-lab-border/80 p-2.5 font-mono text-xs text-slate-300">
+          Clique sobre um ponto no canvas WebGL ou selecione uma linha anômala para ver seus valores brutos exatos.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * AUDITOR INTERATIVO WEBGL — MODO DUMB ESTRITO (STREAMING PARA ARQUIVOS GRANDES)
+     * ----------------------------------------------------------------------------
+     * - Suporta tanto:
+     *   1) frame, p_id, x, y, phi, sha256_integrity (esquema Lyra Signed)
+     *   2) frame_idx, x, y, s_phi (esquema SPHY padrão)
+     * - Lê arquivos grandes (~700 MB+) em blocos assíncronos via File.slice() sem
+     *   estourar memória nem travar a interface.
+     * - Zero cálculos físicos ou equações de campo.
+     * ============================================================================
+     */
+
+    const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB por bloco de leitura
+
+    // ==========================================================================
+    // 1. ESTADO GLOBAL DO AUDITOR
+    // ==========================================================================
+    const state = {
+      fileName: '—',
+      scalarColName: 'phi',
+      hasPidCol: false,
+      hasEmbeddedShaCol: false,
+      malformedRows: 0,
+      totalRows: 0,
+      hitRowLimit: false,
+      cancelRequested: false,
+      isLoading: false,
+      // Lista ordenada de índices de frame únicos encontrados no CSV
+      frameIds: [],
+      // Mapa: frameId -> { frameIdx, count, pIds, x, y, sPhi, anomalyFlag, embeddedSha, shaConsistent, stats, audit }
+      framesMap: new Map(),
+      currentFramePos: 0,
+      isPlaying: false,
+      fps: 30,
+      pointSize: 3.5,
+      highlightAnomalies: true,
+      showBoundsGuide: true,
+      sphiThreshold: 2.0,
+      manifestHashes: null,
+      manifestFileName: null,
+      computedHashes: new Map(),
+      inspectedRecord: null,
+    };
+
+    const dom = {
+      csvFileInput: document.getElementById('csvFileInput'),
+      manifestFileInput: document.getElementById('manifestFileInput'),
+      maxRowsInput: document.getElementById('maxRowsInput'),
+      frameStrideInput: document.getElementById('frameStrideInput'),
+      btnAddCsv: document.getElementById('btnAddCsv'),
+      btnCancelLoad: document.getElementById('btnCancelLoad'),
+      btnAddManifest: document.getElementById('btnAddManifest'),
+      btnSampleCsv: document.getElementById('btnSampleCsv'),
+      btnOverlayAddCsv: document.getElementById('btnOverlayAddCsv'),
+      btnOverlaySample: document.getElementById('btnOverlaySample'),
+      btnPrevFrame: document.getElementById('btnPrevFrame'),
+      btnPlayPause: document.getElementById('btnPlayPause'),
+      btnNextFrame: document.getElementById('btnNextFrame'),
+      speedSelect: document.getElementById('speedSelect'),
+      pointSizeSlider: document.getElementById('pointSizeSlider'),
+      pointSizeLabel: document.getElementById('pointSizeLabel'),
+      frameSlider: document.getElementById('frameSlider'),
+      framePositionLabel: document.getElementById('framePositionLabel'),
+      chkHighlightAnomalies: document.getElementById('chkHighlightAnomalies'),
+      chkShowBoundsGuide: document.getElementById('chkShowBoundsGuide'),
+      sphiThresholdInput: document.getElementById('sphiThresholdInput'),
+      dropZone: document.getElementById('dropZone'),
+      emptyOverlay: document.getElementById('emptyOverlay'),
+      dragActiveOverlay: document.getElementById('dragActiveOverlay'),
+      glCanvas: document.getElementById('glCanvas'),
+      statusBanner: document.getElementById('statusBanner'),
+      statusDot: document.getElementById('statusDot'),
+      statusText: document.getElementById('statusText'),
+      statusMeta: document.getElementById('statusMeta'),
+      progressBarWrap: document.getElementById('progressBarWrap'),
+      progressBarFill: document.getElementById('progressBarFill'),
+      hudFrameIdx: document.getElementById('hudFrameIdx'),
+      hudPointCount: document.getElementById('hudPointCount'),
+      hudShaBadge: document.getElementById('hudShaBadge'),
+      hudShaStatus: document.getElementById('hudShaStatus'),
+      hudScalarName: document.getElementById('hudScalarName'),
+      hudMinSphi: document.getElementById('hudMinSphi'),
+      hudMaxSphi: document.getElementById('hudMaxSphi'),
+      fileFormatBadge: document.getElementById('fileFormatBadge'),
+      metaFileName: document.getElementById('metaFileName'),
+      metaTotalRows: document.getElementById('metaTotalRows'),
+      metaTotalFrames: document.getElementById('metaTotalFrames'),
+      metaMalformedRows: document.getElementById('metaMalformedRows'),
+      statFrameBadge: document.getElementById('statFrameBadge'),
+      statScalarColLabel: document.getElementById('statScalarColLabel'),
+      statXMin: document.getElementById('statXMin'),
+      statXMean: document.getElementById('statXMean'),
+      statXMax: document.getElementById('statXMax'),
+      statYMin: document.getElementById('statYMin'),
+      statYMean: document.getElementById('statYMean'),
+      statYMax: document.getElementById('statYMax'),
+      statSMin: document.getElementById('statSMin'),
+      statSMean: document.getElementById('statSMean'),
+      statSMax: document.getElementById('statSMax'),
+      auditOverallBadge: document.getElementById('auditOverallBadge'),
+      auditNonFinite: document.getElementById('auditNonFinite'),
+      auditOutX: document.getElementById('auditOutX'),
+      auditOutY: document.getElementById('auditOutY'),
+      auditExtremeS: document.getElementById('auditExtremeS'),
+      anomalyListCount: document.getElementById('anomalyListCount'),
+      anomalyList: document.getElementById('anomalyList'),
+      manifestStatusBadge: document.getElementById('manifestStatusBadge'),
+      shaMatchText: document.getElementById('shaMatchText'),
+      shaPrimaryLabel: document.getElementById('shaPrimaryLabel'),
+      shaComputedVal: document.getElementById('shaComputedVal'),
+      shaSecondaryLabel: document.getElementById('shaSecondaryLabel'),
+      shaManifestVal: document.getElementById('shaManifestVal'),
+      shaSummaryRow: document.getElementById('shaSummaryRow'),
+      shaSummaryCounts: document.getElementById('shaSummaryCounts'),
+      pointInspectorBox: document.getElementById('pointInspectorBox'),
+    };
+
+    // ==========================================================================
+    // 2. UTILITÁRIOS DE INTERFACE E FORMATAÇÃO
+    // ==========================================================================
+    function setStatus(message, type = 'info', metaText = null) {
+      dom.statusText.innerHTML = message;
+      dom.statusDot.className = 'w-2 h-2 rounded-full shrink-0 ';
+      if (type === 'success') {
+        dom.statusDot.className += 'bg-emerald-400';
+      } else if (type === 'warn') {
+        dom.statusDot.className += 'bg-amber-400';
+      } else if (type === 'error') {
+        dom.statusDot.className += 'bg-rose-500';
+      } else {
+        dom.statusDot.className += 'bg-sky-400';
+      }
+      if (metaText !== null) {
+        dom.statusMeta.textContent = metaText;
+      }
+    }
+
+    function setProgress(percent, visible = true) {
+      dom.progressBarWrap.classList.toggle('hidden', !visible);
+      const clamped = Math.max(0, Math.min(100, percent));
+      dom.progressBarFill.style.width = `${clamped.toFixed(1)}%`;
+    }
+
+    function fmtNum(val, digits = 4) {
+      if (val === null || val === undefined) return '—';
+      if (Number.isNaN(val)) return 'NaN';
+      if (!Number.isFinite(val)) return val > 0 ? '+Inf' : '-Inf';
+      return Number(val).toFixed(digits);
+    }
+
+    function float32ToJsonSafeNumber(f32Val) {
+      if (Number.isNaN(f32Val) || !Number.isFinite(f32Val)) {
+        return null;
+      }
+      return Number(f32Val.toPrecision(7));
+    }
+
+    // ==========================================================================
+    // 3. PARSER DE CSV EM STREAMING (BLOCOS DE 8 MB)
+    // ==========================================================================
+    function detectDelimiter(headerLine) {
+      const commaCount = (headerLine.match(/,/g) || []).length;
+      const semiCount = (headerLine.match(/;/g) || []).length;
+      const tabCount = (headerLine.match(/\t/g) || []).length;
+      if (tabCount > commaCount && tabCount >= semiCount) return '\t';
+      return semiCount > commaCount ? ';' : ',';
+    }
+
+    function resolveHeaderSchema(firstLine, sourceFileName) {
+      const cleanFirst = firstLine.replace(/^\uFEFF/, '').trim();
+      const delimiter = detectDelimiter(cleanFirst);
+      const rawCols = cleanFirst
+        .split(delimiter)
+        .map((c) => c.trim().toLowerCase().replace(/^["']|["']$/g, ''));
+
+      // Suporta "frame" ou "frame_idx"
+      const colFrame = rawCols.indexOf('frame') !== -1 ? rawCols.indexOf('frame') : rawCols.indexOf('frame_idx');
+      const colPid = rawCols.indexOf('p_id');
+      const colX = rawCols.indexOf('x');
+      const colY = rawCols.indexOf('y');
+      // Suporta "phi" ou "s_phi"
+      const colScalar = rawCols.indexOf('phi') !== -1 ? rawCols.indexOf('phi') : rawCols.indexOf('s_phi');
+      const colSha = rawCols.indexOf('sha256_integrity');
+
+      const hasHeader = colFrame !== -1 && colX !== -1 && colY !== -1 && colScalar !== -1;
+
+      if (hasHeader) {
+        return {
+          delimiter,
+          hasHeader: true,
+          idxFrame: colFrame,
+          idxPid: colPid,
+          idxX: colX,
+          idxY: colY,
+          idxScalar: colScalar,
+          idxSha: colSha,
+          scalarName: rawCols[colScalar] || 'phi',
+          minCols: Math.max(colFrame, colX, colY, colScalar) + 1,
+        };
+      }
+
+      // Caso sem cabeçalho explícito, verifica se as primeiras 4 colunas são numéricas
+      const parts = cleanFirst.split(delimiter).map((p) => p.trim());
+      const firstFourNumeric =
+        parts.length >= 4 &&
+        Number.isFinite(Number(parts[0])) &&
+        Number.isFinite(Number(parts[1])) &&
+        Number.isFinite(Number(parts[2])) &&
+        Number.isFinite(Number(parts[3]));
+
+      if (!firstFourNumeric) {
+        throw new Error(
+          `Cabeçalho inválido em "${sourceFileName}". Esperado (frame, p_id, x, y, phi, sha256_integrity) ou (frame_idx, x, y, s_phi). Encontrado: ${rawCols.join(', ') || 'vazio'}.`
+        );
+      }
+
+      return {
+        delimiter,
+        hasHeader: false,
+        idxFrame: 0,
+        idxPid: -1,
+        idxX: 1,
+        idxY: 2,
+        idxScalar: 3,
+        idxSha: -1,
+        scalarName: 's_phi',
+        minCols: 4,
+      };
+    }
+
+    function consolidateBuckets(tempBuckets) {
+      const sortedFrameIds = Array.from(tempBuckets.keys()).sort((a, b) => a - b);
+      const newFramesMap = new Map();
+      const threshold = Number.isFinite(state.sphiThreshold) && state.sphiThreshold >= 0 ? state.sphiThreshold : 2.0;
+
+      for (const fId of sortedFrameIds) {
+        const b = tempBuckets.get(fId);
+        const count = b.x.length;
+
+        const xArr = new Float32Array(count);
+        const yArr = new Float32Array(count);
+        const sArr = new Float32Array(count);
+        const anomArr = new Float32Array(count);
+        const pIdArr = b.pId ? new Int32Array(count) : null;
+
+        let xMin = Infinity, xMax = -Infinity, xSum = 0, xFiniteCount = 0;
+        let yMin = Infinity, yMax = -Infinity, ySum = 0, yFiniteCount = 0;
+        let sMin = Infinity, sMax = -Infinity, sSum = 0, sFiniteCount = 0;
+
+        let nonFiniteCount = 0;
+        let outOfRangeXCount = 0;
+        let outOfRangeYCount = 0;
+        let extremeSCount = 0;
+        const anomaliesSample = [];
+
+        for (let k = 0; k < count; k++) {
+          const rx = b.x[k];
+          const ry = b.y[k];
+          const rs = b.s[k];
+
+          xArr[k] = Math.fround(rx);
+          yArr[k] = Math.fround(ry);
+          sArr[k] = Math.fround(rs);
+          if (pIdArr) {
+            pIdArr[k] = b.pId[k];
+          }
+
+          const xFinite = Number.isFinite(rx);
+          const yFinite = Number.isFinite(ry);
+          const sFinite = Number.isFinite(rs);
+
+          let isAnom = false;
+          const reasons = [];
+
+          if (!xFinite || !yFinite || !sFinite) {
+            nonFiniteCount++;
+            isAnom = true;
+            reasons.push('NaN/Inf');
+          }
+
+          if (xFinite) {
+            if (rx < xMin) xMin = rx;
+            if (rx > xMax) xMax = rx;
+            xSum += rx;
+            xFiniteCount++;
+            if (rx < 0 || rx > 1) {
+              outOfRangeXCount++;
+              isAnom = true;
+              reasons.push('x∉[0..1]');
+            }
+          }
+
+          if (yFinite) {
+            if (ry < yMin) yMin = ry;
+            if (ry > yMax) yMax = ry;
+            ySum += ry;
+            yFiniteCount++;
+            if (ry < 0 || ry > 1) {
+              outOfRangeYCount++;
+              isAnom = true;
+              reasons.push('y∉[0..1]');
+            }
+          }
+
+          if (sFinite) {
+            if (rs < sMin) sMin = rs;
+            if (rs > sMax) sMax = rs;
+            sSum += rs;
+            sFiniteCount++;
+            if (Math.abs(rs) > threshold) {
+              extremeSCount++;
+              isAnom = true;
+              reasons.push(`|${state.scalarColName}|>limiar`);
+            }
+          }
+
+          if (isAnom) {
+            anomArr[k] = 1;
+            if (anomaliesSample.length < 30) {
+              anomaliesSample.push({
+                index: k,
+                p_id: pIdArr ? pIdArr[k] : k,
+                frame_idx: fId,
+                x: rx,
+                y: ry,
+                s_phi: rs,
+                reasons: reasons.join(', '),
+              });
+            }
+          }
+        }
+
+        newFramesMap.set(fId, {
+          frameIdx: fId,
+          count,
+          pIds: pIdArr,
+          x: xArr,
+          y: yArr,
+          sPhi: sArr,
+          anomalyFlag: anomArr,
+          embeddedSha: b.embeddedSha || null,
+          shaConsistent: b.shaConsistent,
+          stats: {
+            xMin: xFiniteCount > 0 ? xMin : NaN,
+            xMean: xFiniteCount > 0 ? xSum / xFiniteCount : NaN,
+            xMax: xFiniteCount > 0 ? xMax : NaN,
+            yMin: yFiniteCount > 0 ? yMin : NaN,
+            yMean: yFiniteCount > 0 ? ySum / yFiniteCount : NaN,
+            yMax: yFiniteCount > 0 ? yMax : NaN,
+            sMin: sFiniteCount > 0 ? sMin : NaN,
+            sMean: sFiniteCount > 0 ? sSum / sFiniteCount : NaN,
+            sMax: sFiniteCount > 0 ? sMax : NaN,
+          },
+          audit: {
+            nonFiniteCount,
+            outOfRangeXCount,
+            outOfRangeYCount,
+            extremeSCount,
+            totalAnomalies: nonFiniteCount + outOfRangeXCount + outOfRangeYCount + extremeSCount,
+            samples: anomaliesSample,
+          },
+        });
+      }
+
+      return { sortedFrameIds, newFramesMap };
+    }
+
+    /**
+     * Faz a leitura em streaming (chunks de 8 MB) de um Blob/File CSV.
+     * Evita estourar a memória do navegador em arquivos de ~700 MB.
+     */
+    async function parseCsvBlobStreaming(blob, sourceFileName) {
+      if (!blob || blob.size === 0) {
+        throw new Error('O arquivo CSV está vazio (0 bytes).');
+      }
+
+      const maxRows = Math.max(1000, parseInt(dom.maxRowsInput.value, 10) || 600000);
+      const stride = Math.max(1, parseInt(dom.frameStrideInput.value, 10) || 1);
+
+      const tempBuckets = new Map();
+      let schema = null;
+      let leftover = '';
+      let offset = 0;
+      let malformedRows = 0;
+      let totalParsedRows = 0;
+      let hitRowLimit = false;
+
+      const totalSizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+      while (offset < blob.size) {
+        if (state.cancelRequested) {
+          throw new Error('Leitura cancelada pelo usuário.');
+        }
+
+        const sliceEnd = Math.min(offset + CHUNK_SIZE, blob.size);
+        const chunkText = await blob.slice(offset, sliceEnd).text();
+        offset = sliceEnd;
+
+        const combined = leftover + chunkText;
+        const lines = combined.split(/\r?\n/);
+
+        if (offset < blob.size) {
+          leftover = lines.pop() ?? '';
+        } else {
+          leftover = '';
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const rawLine = lines[i];
+          if (!rawLine || rawLine.trim() === '') continue;
+
+          if (!schema) {
+            schema = resolveHeaderSchema(rawLine, sourceFileName);
+            state.scalarColName = schema.scalarName;
+            state.hasPidCol = schema.idxPid !== -1;
+            state.hasEmbeddedShaCol = schema.idxSha !== -1;
+            if (schema.hasHeader) {
+              continue;
+            }
+          }
+
+          if (totalParsedRows >= maxRows) {
+            hitRowLimit = true;
+            break;
+          }
+
+          const cells = rawLine.split(schema.delimiter);
+          if (cells.length < schema.minCols) {
+            malformedRows++;
+            continue;
+          }
+
+          const frameIdx = Number(cells[schema.idxFrame]);
+          if (!Number.isInteger(frameIdx) || frameIdx < 0) {
+            malformedRows++;
+            continue;
+          }
+
+          // Aplica passo de frame (stride) se configurado > 1
+          if (stride > 1 && frameIdx % stride !== 0) {
+            continue;
+          }
+
+          const xVal = Number(cells[schema.idxX]);
+          const yVal = Number(cells[schema.idxY]);
+          const sVal = Number(cells[schema.idxScalar]);
+
+          let bucket = tempBuckets.get(frameIdx);
+          if (!bucket) {
+            bucket = {
+              pId: schema.idxPid !== -1 ? [] : null,
+              x: [],
+              y: [],
+              s: [],
+              embeddedSha: null,
+              shaConsistent: true,
+            };
+            tempBuckets.set(frameIdx, bucket);
+          }
+
+          if (bucket.pId) {
+            const pidNum = parseInt(cells[schema.idxPid], 10);
+            bucket.pId.push(Number.isNaN(pidNum) ? bucket.x.length : pidNum);
+          }
+
+          bucket.x.push(xVal);
+          bucket.y.push(yVal);
+          bucket.s.push(sVal);
+
+          if (schema.idxSha !== -1) {
+            const rowSha = (cells[schema.idxSha] || '').trim().toLowerCase();
+            if (rowSha) {
+              if (bucket.embeddedSha === null) {
+                bucket.embeddedSha = rowSha;
+              } else if (bucket.embeddedSha !== rowSha) {
+                bucket.shaConsistent = false;
+              }
+            }
+          }
+
+          totalParsedRows++;
+        }
+
+        const pct = (offset / blob.size) * 100;
+        const readMB = (offset / (1024 * 1024)).toFixed(1);
+        setProgress(pct, true);
+        setStatus(
+          `Lendo <strong>${sourceFileName}</strong> em blocos (${readMB} / ${totalSizeMB} MB)...`,
+          'info',
+          `${totalParsedRows.toLocaleString('pt-BR')} linhas · ${tempBuckets.size} frames`
+        );
+
+        if (hitRowLimit) {
+          break;
+        }
+
+        // Cede o loop de eventos para manter UI responsiva e permitir cancelamento
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      if (!schema || tempBuckets.size === 0 || totalParsedRows === 0) {
+        throw new Error('Nenhum registro numérico válido encontrado no CSV.');
+      }
+
+      const { sortedFrameIds, newFramesMap } = consolidateBuckets(tempBuckets);
+
+      state.fileName = sourceFileName;
+      state.malformedRows = malformedRows;
+      state.totalRows = totalParsedRows;
+      state.hitRowLimit = hitRowLimit;
+      state.frameIds = sortedFrameIds;
+      state.framesMap = newFramesMap;
+      state.currentFramePos = 0;
+      state.computedHashes.clear();
+      state.inspectedRecord = null;
+      dom.pointInspectorBox.textContent =
+        'Clique sobre um ponto no canvas WebGL ou selecione uma linha anômala para ver seus valores brutos exatos.';
+
+      return {
+        framesCount: sortedFrameIds.length,
+        totalRows: totalParsedRows,
+        malformedRows,
+        hitRowLimit,
+        maxRows,
+      };
+    }
+
+    function recomputeThresholdFlags() {
+      const threshold = Number(state.sphiThreshold);
+      const validThreshold = Number.isFinite(threshold) && threshold >= 0 ? threshold : 2.0;
+
+      for (const frameData of state.framesMap.values()) {
+        const count = frameData.count;
+        const anomArr = frameData.anomalyFlag;
+        let extremeSCount = 0;
+        const samples = [];
+
+        for (let k = 0; k < count; k++) {
+          const rx = frameData.x[k];
+          const ry = frameData.y[k];
+          const rs = frameData.sPhi[k];
+
+          const xFinite = Number.isFinite(rx);
+          const yFinite = Number.isFinite(ry);
+          const sFinite = Number.isFinite(rs);
+
+          let isAnom = false;
+          const reasons = [];
+
+          if (!xFinite || !yFinite || !sFinite) {
+            isAnom = true;
+            reasons.push('NaN/Inf');
+          }
+          if (xFinite && (rx < 0 || rx > 1)) {
+            isAnom = true;
+            reasons.push('x∉[0..1]');
+          }
+          if (yFinite && (ry < 0 || ry > 1)) {
+            isAnom = true;
+            reasons.push('y∉[0..1]');
+          }
+          if (sFinite && Math.abs(rs) > validThreshold) {
+            extremeSCount++;
+            isAnom = true;
+            reasons.push(`|${state.scalarColName}|>limiar`);
+          }
+
+          anomArr[k] = isAnom ? 1 : 0;
+          if (isAnom && samples.length < 30) {
+            samples.push({
+              index: k,
+              p_id: frameData.pIds ? frameData.pIds[k] : k,
+              frame_idx: frameData.frameIdx,
+              x: rx,
+              y: ry,
+              s_phi: rs,
+              reasons: reasons.join(', '),
+            });
+          }
+        }
+
+        frameData.audit.extremeSCount = extremeSCount;
+        frameData.audit.samples = samples;
+      }
+
+      if (state.frameIds.length > 0) {
+        uploadCurrentFrameToWebGL();
+        renderAuditPanel();
+      }
+    }
+
+    // ==========================================================================
+    // 4. GERADOR DE AMOSTRA BRUTA ESTÁTICA (APENAS CONVENIÊNCIA PARA TESTE)
+    // ==========================================================================
+    function generateSampleCsvText(numFrames = 24, particlesPerFrame = 800) {
+      const lines = ['frame,p_id,x,y,phi,sha256_integrity'];
+      let seed = 1337;
+      const nextRand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      for (let f = 0; f < numFrames; f++) {
+        const fakeFrameHash = ((f + 1) * 2654435761 >>> 0).toString(16).padStart(8, '0').repeat(8);
+        for (let p = 0; p < particlesPerFrame; p++) {
+          let x = nextRand();
+          let y = nextRand();
+          let phi = nextRand() * 2.4 - 1.2;
+
+          if (f % 4 === 0 && p === 17) x = 1.18;
+          if (f % 6 === 0 && p === 42) phi = 3.45;
+          if (f === 3 && p === 99) y = -0.15;
+
+          lines.push(`${f},${p},${x.toFixed(5)},${y.toFixed(5)},${phi.toFixed(5)},${fakeFrameHash}`);
+        }
+      }
+      return lines.join('\n');
+    }
+
+    // ==========================================================================
+    // 5. CONFERÊNCIA SHA-256 (CSV EMBUTIDO OU MANIFESTO JSON)
+    // ==========================================================================
+    async function computeFrameCanonicalSha256(frameData) {
+      if (state.computedHashes.has(frameData.frameIdx)) {
+        return state.computedHashes.get(frameData.frameIdx);
+      }
+
+      const records = new Array(frameData.count);
+      for (let i = 0; i < frameData.count; i++) {
+        records[i] = {
+          frame_idx: frameData.frameIdx,
+          s_phi: float32ToJsonSafeNumber(frameData.sPhi[i]),
+          x: float32ToJsonSafeNumber(frameData.x[i]),
+          y: float32ToJsonSafeNumber(frameData.y[i]),
+        };
+      }
+
+      const canonicalJson = JSON.stringify(records);
+      const encoder = new TextEncoder();
+      const dataBuffer = encoder.encode(canonicalJson);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+
+      state.computedHashes.set(frameData.frameIdx, hashHex);
+      return hashHex;
+    }
+
+    function parseManifestJson(jsonText, fileName) {
+      const parsed = JSON.parse(jsonText);
+      const hashMap = new Map();
+
+      if (Array.isArray(parsed.frames)) {
+        for (const item of parsed.frames) {
+          if (item && Number.isInteger(Number(item.frame_idx)) && typeof item.hash === 'string') {
+            hashMap.set(Number(item.frame_idx), item.hash.trim().toLowerCase());
+          }
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          const fIdx = Number(k);
+          if (Number.isInteger(fIdx) && typeof v === 'string') {
+            hashMap.set(fIdx, v.trim().toLowerCase());
+          }
+        }
+      }
+
+      if (hashMap.size === 0) {
+        throw new Error('Manifesto JSON não contém hashes válidos por frame_idx.');
+      }
+
+      state.manifestHashes = hashMap;
+      state.manifestFileName = fileName;
+      state.computedHashes.clear();
+      return hashMap.size;
+    }
+
+    async function auditShaForCurrentFrame(frameData) {
+      if (!frameData) return;
+
+      // Caso 1: O CSV possui coluna embutida sha256_integrity (como auditoria_fluidos_lyra_signed.csv)
+      if (state.hasEmbeddedShaCol && frameData.embeddedSha && !state.manifestHashes) {
+        dom.manifestStatusBadge.textContent = 'CSV Signed';
+        dom.manifestStatusBadge.className = 'font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/30 text-emerald-300';
+        dom.hudShaBadge.classList.remove('hidden');
+
+        dom.shaPrimaryLabel.textContent = 'SHA-256 Embutido no Frame (sha256_integrity):';
+        dom.shaComputedVal.textContent = frameData.embeddedSha;
+        dom.shaSecondaryLabel.textContent = 'Consistência entre partículas do frame:';
+
+        if (frameData.shaConsistent) {
+          dom.shaMatchText.textContent = 'ASSINATURA CONSISTENTE NO FRAME';
+          dom.shaMatchText.className = 'text-emerald-400 font-semibold';
+          dom.shaManifestVal.textContent = `Todas as ${frameData.count} linhas compartilham o mesmo SHA-256`;
+          dom.hudShaStatus.textContent = 'ASSINADO';
+          dom.hudShaStatus.className = 'text-emerald-400 font-semibold';
+        } else {
+          dom.shaMatchText.textContent = 'MÚLTIPLOS HASHES NO FRAME';
+          dom.shaMatchText.className = 'text-amber-400 font-semibold';
+          dom.shaManifestVal.textContent = 'Divergência de hash entre linhas deste frame';
+          dom.hudShaStatus.textContent = 'DIVERGENTE';
+          dom.hudShaStatus.className = 'text-amber-400 font-semibold';
+        }
+        dom.shaSummaryRow.classList.add('hidden');
+        return;
+      }
+
+      // Caso 2: Sem manifesto externo e sem coluna embutida
+      if (!state.manifestHashes) {
+        dom.manifestStatusBadge.textContent = 'Opcional';
+        dom.manifestStatusBadge.className = 'font-mono text-[11px] px-2 py-0.5 rounded bg-lab-card border border-lab-border text-slate-400';
+        dom.shaMatchText.textContent = 'Manifesto não carregado';
+        dom.shaMatchText.className = 'text-slate-300 font-semibold';
+        dom.shaComputedVal.textContent = '—';
+        dom.shaManifestVal.textContent = '—';
+        dom.shaSummaryRow.classList.add('hidden');
+        dom.hudShaBadge.classList.add('hidden');
+        return;
+      }
+
+      // Caso 3: Manifesto JSON externo carregado
+      dom.manifestStatusBadge.textContent = state.manifestFileName || 'JSON';
+      dom.manifestStatusBadge.className = 'font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/10 border border-sky-400/30 text-sky-300';
+      dom.hudShaBadge.classList.remove('hidden');
+      dom.shaPrimaryLabel.textContent = 'Hash Calculado (frame atual):';
+      dom.shaSecondaryLabel.textContent = 'Hash no Manifesto:';
+
+      const computedHash = await computeFrameCanonicalSha256(frameData);
+      const manifestHash = state.manifestHashes.get(frameData.frameIdx) || null;
+
+      const currentFrame = getCurrentFrame();
+      if (!currentFrame || currentFrame.frameIdx !== frameData.frameIdx) return;
+
+      dom.shaComputedVal.textContent = computedHash;
+      dom.shaManifestVal.textContent = manifestHash || '(ausente no manifesto)';
+
+      if (!manifestHash) {
+        dom.shaMatchText.textContent = 'SEM HASH NO MANIFESTO';
+        dom.shaMatchText.className = 'text-amber-400 font-semibold';
+        dom.hudShaStatus.textContent = 'AUSENTE';
+        dom.hudShaStatus.className = 'text-amber-400 font-semibold';
+      } else if (computedHash === manifestHash) {
+        dom.shaMatchText.textContent = 'ÍNTEGRO (SHA-256 CONFERE)';
+        dom.shaMatchText.className = 'text-emerald-400 font-semibold';
+        dom.hudShaStatus.textContent = 'ÍNTEGRO';
+        dom.hudShaStatus.className = 'text-emerald-400 font-semibold';
+      } else {
+        dom.shaMatchText.textContent = 'DIVERGENTE (HASH DIFERE)';
+        dom.shaMatchText.className = 'text-rose-400 font-semibold';
+        dom.hudShaStatus.textContent = 'DIVERGENTE';
+        dom.hudShaStatus.className = 'text-rose-400 font-semibold';
+      }
+    }
+
+    // ==========================================================================
+    // 6. RENDERIZADOR WEBGL "MODO DUMB" (SEM FÍSICA OU CÁLCULO DE CAMPO)
+    // ==========================================================================
+    const glCtx = {
+      gl: null,
+      pointProgram: null,
+      guideProgram: null,
+      posBuffer: null,
+      sphiBuffer: null,
+      anomBuffer: null,
+      guideBuffer: null,
+      pointCount: 0,
+      sMinRange: -1.0,
+      sMaxRange: 1.0,
+    };
+
+    function createShader(gl, type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const info = gl.getShaderInfoLog(shader);
+        gl.deleteShader(shader);
+        throw new Error(`Erro de compilação de shader WebGL: ${info}`);
+      }
+      return shader;
+    }
+
+    function createProgram(gl, vsSource, fsSource) {
+      const vs = createShader(gl, gl.VERTEX_SHADER, vsSource);
+      const fs = createShader(gl, gl.FRAGMENT_SHADER, fsSource);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        const info = gl.getProgramInfoLog(prog);
+        gl.deleteProgram(prog);
+        throw new Error(`Erro ao linkar programa WebGL: ${info}`);
+      }
+      return prog;
+    }
+
+    function initWebGL() {
+      const canvas = dom.glCanvas;
+      const gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+      if (!gl) {
+        setStatus('WebGL não disponível neste navegador.', 'error');
+        return;
+      }
+
+      const pointVS = `
+        attribute vec2 a_xy;
+        attribute float a_sphi;
+        attribute float a_anom;
+
+        uniform float u_pointSize;
+        uniform float u_sMin;
+        uniform float u_sMax;
+        uniform float u_highlightAnom;
+        uniform float u_halo;
+
+        varying float v_normSphi;
+        varying float v_isAnom;
+        varying float v_highlight;
+        varying float v_halo;
+
+        void main() {
+          v_halo = u_halo;
+          vec2 clipPos = a_xy * 2.0 - 1.0;
+          gl_Position = vec4(clipPos, 0.0, 1.0);
+
+          float denom = max(u_sMax - u_sMin, 1e-6);
+          v_normSphi = clamp((a_sphi - u_sMin) / denom, 0.0, 1.0);
+          v_isAnom = a_anom;
+          v_highlight = u_highlightAnom;
+
+          float size = u_pointSize;
+          if (u_highlightAnom > 0.5 && a_anom > 0.5) {
+            size = max(u_pointSize * 1.85, 6.0);
+          }
+          if (u_halo > 0.5) size *= 3.4;
+          gl_PointSize = size;
+        }
+      `;
+
+      const pointFS = `
+        precision mediump float;
+
+        varying float v_normSphi;
+        varying float v_isAnom;
+        varying float v_highlight;
+        varying float v_halo;
+
+        vec3 rampColor(float t) {
+          vec3 c0 = vec3(0.357, 0.302, 1.000);
+          vec3 c1 = vec3(0.122, 0.902, 1.000);
+          vec3 c2 = vec3(1.000, 0.769, 0.239);
+          vec3 c3 = vec3(1.000, 0.231, 0.306);
+
+          if (t < 0.3333) {
+            return mix(c0, c1, t / 0.3333);
+          } else if (t < 0.6666) {
+            return mix(c1, c2, (t - 0.3333) / 0.3333);
+          } else {
+            return mix(c2, c3, (t - 0.6666) / 0.3334);
+          }
+        }
+
+        void main() {
+          vec2 coord = gl_PointCoord * 2.0 - 1.0;
+          float r2 = dot(coord, coord);
+          if (r2 > 1.0) discard;
+
+          vec3 color = rampColor(v_normSphi);
+
+          if (v_halo > 0.5) {
+            float ha = pow(1.0 - r2, 2.0) * 0.22;
+            if (v_highlight > 0.5 && v_isAnom > 0.5) {
+              color = vec3(1.0, 0.12, 0.45);
+              ha = pow(1.0 - r2, 1.5) * 0.45;
+            }
+            gl_FragColor = vec4(color, ha);
+            return;
+          }
+
+          float alpha = smoothstep(1.0, 0.55, r2);
+          if (v_highlight > 0.5 && v_isAnom > 0.5) {
+            color = mix(vec3(1.0, 0.12, 0.45), vec3(1.0), smoothstep(0.55, 0.0, r2));
+            alpha = 0.98;
+          } else {
+            alpha *= 0.9;
+          }
+
+          gl_FragColor = vec4(color, alpha);
+        }
+      `;
+
+      const guideVS = `
+        attribute vec2 a_linePos;
+        void main() {
+          gl_Position = vec4(a_linePos * 2.0 - 1.0, 0.0, 1.0);
+        }
+      `;
+
+      const guideFS = `
+        precision mediump float;
+        uniform vec4 u_col;
+        void main() {
+          gl_FragColor = u_col;
+        }
+      `;
+
+      glCtx.gl = gl;
+      glCtx.pointProgram = createProgram(gl, pointVS, pointFS);
+      glCtx.guideProgram = createProgram(gl, guideVS, guideFS);
+
+      glCtx.posBuffer = gl.createBuffer();
+      glCtx.sphiBuffer = gl.createBuffer();
+      glCtx.anomBuffer = gl.createBuffer();
+      glCtx.guideBuffer = gl.createBuffer();
+
+      /* 12 vértices: moldura + cruz central; depois 32 vértices: grade fina a cada 0.1 */
+      const gv = [0,0, 1,0,  1,0, 1,1,  1,1, 0,1,  0,1, 0,0,  0.5,0, 0.5,1,  0,0.5, 1,0.5];
+      for (const t of [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9]) gv.push(t,0, t,1,  0,t, 1,t);
+      const guideVerts = new Float32Array(gv);
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.guideBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, guideVerts, gl.STATIC_DRAW);
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      resizeCanvas();
+      renderWebGL();
+    }
+
+    function resizeCanvas() {
+      const gl = glCtx.gl;
+      if (!gl) return;
+      const canvas = dom.glCanvas;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(1, Math.floor(rect.width * dpr));
+      const targetH = Math.max(1, Math.floor(rect.height * dpr));
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    function uploadCurrentFrameToWebGL() {
+      const gl = glCtx.gl;
+      const frame = getCurrentFrame();
+      if (!gl || !frame) {
+        glCtx.pointCount = 0;
+        renderWebGL();
+        return;
+      }
+
+      const count = frame.count;
+      const xyInterleaved = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) {
+        xyInterleaved[i * 2] = frame.x[i];
+        xyInterleaved[i * 2 + 1] = frame.y[i];
+      }
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.posBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, xyInterleaved, gl.DYNAMIC_DRAW);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.sphiBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, frame.sPhi, gl.DYNAMIC_DRAW);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.anomBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, frame.anomalyFlag, gl.DYNAMIC_DRAW);
+
+      glCtx.pointCount = count;
+      glCtx.sMinRange = Number.isFinite(frame.stats.sMin) ? frame.stats.sMin : -1.0;
+      glCtx.sMaxRange = Number.isFinite(frame.stats.sMax) ? frame.stats.sMax : 1.0;
+
+      renderWebGL();
+    }
+
+    function renderWebGL() {
+      const gl = glCtx.gl;
+      if (!gl) return;
+
+      resizeCanvas();
+      gl.clearColor(0.02, 0.031, 0.067, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      if (state.showBoundsGuide) {
+        gl.useProgram(glCtx.guideProgram);
+        const aLinePos = gl.getAttribLocation(glCtx.guideProgram, 'a_linePos');
+        gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.guideBuffer);
+        gl.enableVertexAttribArray(aLinePos);
+        gl.vertexAttribPointer(aLinePos, 2, gl.FLOAT, false, 0, 0);
+        const uCol = gl.getUniformLocation(glCtx.guideProgram, 'u_col');
+        gl.uniform4f(uCol, 0.12, 0.90, 1.0, 0.07);
+        gl.drawArrays(gl.LINES, 12, 32);
+        gl.uniform4f(uCol, 0.12, 0.90, 1.0, 0.30);
+        gl.drawArrays(gl.LINES, 0, 12);
+      }
+
+      if (glCtx.pointCount <= 0) return;
+
+      const prog = glCtx.pointProgram;
+      gl.useProgram(prog);
+
+      const aXy = gl.getAttribLocation(prog, 'a_xy');
+      const aSphi = gl.getAttribLocation(prog, 'a_sphi');
+      const aAnom = gl.getAttribLocation(prog, 'a_anom');
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.posBuffer);
+      gl.enableVertexAttribArray(aXy);
+      gl.vertexAttribPointer(aXy, 2, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.sphiBuffer);
+      gl.enableVertexAttribArray(aSphi);
+      gl.vertexAttribPointer(aSphi, 1, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.anomBuffer);
+      gl.enableVertexAttribArray(aAnom);
+      gl.vertexAttribPointer(aAnom, 1, gl.FLOAT, false, 0, 0);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_pointSize'), state.pointSize * dpr);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_sMin'), glCtx.sMinRange);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_sMax'), glCtx.sMaxRange);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_highlightAnom'), state.highlightAnomalies ? 1.0 : 0.0);
+
+      const uHalo = gl.getUniformLocation(prog, 'u_halo');
+      if (glCtx.pointCount <= 150000) {      /* halo aditivo só em frames leves; a cor "crua" é sempre desenhada por cima */
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.uniform1f(uHalo, 1.0);
+        gl.drawArrays(gl.POINTS, 0, glCtx.pointCount);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      gl.uniform1f(uHalo, 0.0);
+      gl.drawArrays(gl.POINTS, 0, glCtx.pointCount);
+    }
+
+    // ==========================================================================
+    // 7. CONTROLE DE FRAMES, REPRODUÇÃO E ATUALIZAÇÃO DE UI
+    // ==========================================================================
+    function getCurrentFrame() {
+      if (state.frameIds.length === 0) return null;
+      const fId = state.frameIds[state.currentFramePos];
+      return state.framesMap.get(fId) || null;
+    }
+
+    function setFramePosition(pos, shouldRender = true) {
+      if (state.frameIds.length === 0) return;
+      const clamped = Math.max(0, Math.min(state.frameIds.length - 1, pos));
+      state.currentFramePos = clamped;
+      dom.frameSlider.value = String(clamped);
+
+      if (shouldRender) {
+        uploadCurrentFrameToWebGL();
+        renderAuditPanel();
+      }
+    }
+
+    function togglePlayPause() {
+      if (state.frameIds.length <= 1) return;
+      state.isPlaying = !state.isPlaying;
+      document.getElementById('dropZone').classList.toggle('playing', state.isPlaying);
+      dom.btnPlayPause.textContent = state.isPlaying ? '⏸ Pausar' : '▶ Reproduzir';
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      document.getElementById('dropZone').classList.remove('playing');
+      dom.btnPlayPause.textContent = '▶ Reproduzir';
+    }
+
+    function renderAuditPanel() {
+      const hasFrames = state.frameIds.length > 0;
+      dom.emptyOverlay.classList.toggle('hidden', hasFrames);
+
+      dom.btnPrevFrame.disabled = !hasFrames || state.currentFramePos <= 0;
+      dom.btnNextFrame.disabled = !hasFrames || state.currentFramePos >= state.frameIds.length - 1;
+      dom.btnPlayPause.disabled = !hasFrames || state.frameIds.length <= 1;
+      dom.frameSlider.disabled = !hasFrames;
+      dom.frameSlider.max = String(Math.max(0, state.frameIds.length - 1));
+
+      dom.metaFileName.textContent = state.fileName;
+      dom.metaFileName.title = state.fileName;
+      dom.metaTotalRows.textContent = state.totalRows.toLocaleString('pt-BR');
+      dom.metaTotalFrames.textContent = state.frameIds.length.toLocaleString('pt-BR');
+      dom.metaMalformedRows.textContent = String(state.malformedRows);
+      dom.metaMalformedRows.className =
+        'font-mono font-semibold mt-0.5 ' + (state.malformedRows > 0 ? 'text-amber-400' : 'text-emerald-400');
+
+      const frame = getCurrentFrame();
+      if (!frame) {
+        dom.hudFrameIdx.textContent = '—';
+        document.getElementById('hudBigFrame').textContent = '—';
+        dom.hudPointCount.textContent = '0';
+        dom.framePositionLabel.textContent = '0 / 0';
+        dom.statFrameBadge.textContent = 'frame: —';
+        return;
+      }
+
+      dom.hudFrameIdx.textContent = String(frame.frameIdx);
+      document.getElementById('hudBigFrame').textContent = String(frame.frameIdx);
+      dom.hudPointCount.textContent = frame.count.toLocaleString('pt-BR');
+      dom.framePositionLabel.textContent = `${state.currentFramePos + 1} / ${state.frameIds.length}`;
+      dom.statFrameBadge.textContent = `frame: ${frame.frameIdx}`;
+      dom.hudScalarName.textContent = `${state.scalarColName} bruto`;
+      dom.statScalarColLabel.textContent = state.scalarColName;
+
+      dom.hudMinSphi.textContent = fmtNum(frame.stats.sMin, 3);
+      dom.hudMaxSphi.textContent = fmtNum(frame.stats.sMax, 3);
+
+      dom.statXMin.textContent = fmtNum(frame.stats.xMin, 4);
+      dom.statXMean.textContent = fmtNum(frame.stats.xMean, 4);
+      dom.statXMax.textContent = fmtNum(frame.stats.xMax, 4);
+
+      dom.statYMin.textContent = fmtNum(frame.stats.yMin, 4);
+      dom.statYMean.textContent = fmtNum(frame.stats.yMean, 4);
+      dom.statYMax.textContent = fmtNum(frame.stats.yMax, 4);
+
+      dom.statSMin.textContent = fmtNum(frame.stats.sMin, 4);
+      dom.statSMean.textContent = fmtNum(frame.stats.sMean, 4);
+      dom.statSMax.textContent = fmtNum(frame.stats.sMax, 4);
+
+      const { nonFiniteCount, outOfRangeXCount, outOfRangeYCount, extremeSCount, samples } = frame.audit;
+      dom.auditNonFinite.textContent = String(nonFiniteCount);
+      dom.auditOutX.textContent = String(outOfRangeXCount);
+      dom.auditOutY.textContent = String(outOfRangeYCount);
+      dom.auditExtremeS.textContent = String(extremeSCount);
+
+      dom.auditNonFinite.className = 'font-semibold ' + (nonFiniteCount > 0 ? 'text-rose-400' : 'text-emerald-400');
+      dom.auditOutX.className = 'font-semibold ' + (outOfRangeXCount > 0 ? 'text-amber-400' : 'text-emerald-400');
+      dom.auditOutY.className = 'font-semibold ' + (outOfRangeYCount > 0 ? 'text-amber-400' : 'text-emerald-400');
+      dom.auditExtremeS.className = 'font-semibold ' + (extremeSCount > 0 ? 'text-amber-400' : 'text-emerald-400');
+
+      const totalFlagged = nonFiniteCount + outOfRangeXCount + outOfRangeYCount + extremeSCount;
+      if (totalFlagged === 0) {
+        dom.auditOverallBadge.textContent = 'SEM ANOMALIAS';
+        dom.auditOverallBadge.className =
+          'px-2 py-0.5 rounded-full font-mono text-[11px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
+      } else {
+        dom.auditOverallBadge.textContent = `${totalFlagged} OCORRÊNCIA(S)`;
+        dom.auditOverallBadge.className =
+          'px-2 py-0.5 rounded-full font-mono text-[11px] bg-amber-500/10 text-amber-300 border border-amber-500/30';
+      }
+
+      dom.anomalyListCount.textContent = `${samples.length} exibidos`;
+      dom.anomalyList.innerHTML = '';
+      if (samples.length === 0) {
+        const emptyItem = document.createElement('div');
+        emptyItem.className = 'p-2.5 text-slate-500';
+        emptyItem.textContent = 'Nenhuma anomalia detectada neste frame.';
+        dom.anomalyList.appendChild(emptyItem);
+      } else {
+        for (const item of samples) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'w-full text-left p-2 hover:bg-slate-800/80 transition flex items-center justify-between gap-2 cursor-pointer';
+          btn.innerHTML = `
+            <span class="text-slate-200">p_id=${item.p_id} <span class="text-slate-500">(${fmtNum(item.x, 3)}, ${fmtNum(item.y, 3)})</span></span>
+            <span class="text-amber-300 text-[10px]">${item.reasons}</span>
+          `;
+          btn.addEventListener('click', () => {
+            showInspectedRecord(item, 'Lista de anomalias');
+          });
+          dom.anomalyList.appendChild(btn);
+        }
+      }
+
+      auditShaForCurrentFrame(frame);
+    }
+
+    function showInspectedRecord(rec, sourceLabel) {
+      state.inspectedRecord = rec;
+      const pidLabel = rec.p_id !== undefined ? rec.p_id : rec.index;
+      dom.pointInspectorBox.innerHTML = `
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+          <span>Origem: ${sourceLabel}</span>
+          <span class="text-sky-300">p_id: ${pidLabel}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <div><span class="text-slate-500">frame:</span> <span class="text-white">${rec.frame_idx}</span></div>
+          <div><span class="text-slate-500">${state.scalarColName}:</span> <span class="text-amber-300">${fmtNum(rec.s_phi, 6)}</span></div>
+          <div><span class="text-slate-500">x:</span> <span class="text-sky-300">${fmtNum(rec.x, 6)}</span></div>
+          <div><span class="text-slate-500">y:</span> <span class="text-sky-300">${fmtNum(rec.y, 6)}</span></div>
+        </div>
+        ${rec.reasons ? `<div class="mt-1.5 text-[11px] text-rose-300">Sinalizações: ${rec.reasons}</div>` : ''}
+      `;
+    }
+
+    // ==========================================================================
+    // 8. INSPEÇÃO POR CLIQUE NO CANVAS (MAPEAMENTO INVERSO LINEAR [0..1])
+    // ==========================================================================
+    function handleCanvasInspectClick(evt) {
+      const frame = getCurrentFrame();
+      if (!frame || frame.count === 0) return;
+
+      const rect = dom.glCanvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const normX = (evt.clientX - rect.left) / rect.width;
+      const normY = 1.0 - (evt.clientY - rect.top) / rect.height;
+
+      let bestIdx = -1;
+      let bestDistSq = Infinity;
+
+      for (let i = 0; i < frame.count; i++) {
+        const px = frame.x[i];
+        const py = frame.y[i];
+        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+        const dx = px - normX;
+        const dy = py - normY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestDistSq) {
+          bestDistSq = d2;
+          bestIdx = i;
+        }
+      }
+
+      if (bestIdx >= 0) {
+        showInspectedRecord(
+          {
+            index: bestIdx,
+            p_id: frame.pIds ? frame.pIds[bestIdx] : bestIdx,
+            frame_idx: frame.frameIdx,
+            x: frame.x[bestIdx],
+            y: frame.y[bestIdx],
+            s_phi: frame.sPhi[bestIdx],
+            reasons: frame.anomalyFlag[bestIdx] > 0 ? 'Marcado como anomalia' : null,
+          },
+          `Clique (${normX.toFixed(3)}, ${normY.toFixed(3)})`
+        );
+      }
+    }
+
+    // ==========================================================================
+    // 9. MANIPULAÇÃO DE ARQUIVOS (BOTÃO ADICIONAR, STREAMING E DRAG-AND-DROP)
+    // ==========================================================================
+    function setLoadingUiState(loading) {
+      state.isLoading = loading;
+      dom.btnAddCsv.disabled = loading;
+      dom.btnOverlayAddCsv.disabled = loading;
+      dom.btnSampleCsv.disabled = loading;
+      dom.btnOverlaySample.disabled = loading;
+      dom.btnCancelLoad.classList.toggle('hidden', !loading);
+      if (!loading) {
+        setProgress(0, false);
+      }
+    }
+
+    async function processCsvFile(file) {
+      if (!file || state.isLoading) return;
+      stopPlayback();
+      state.cancelRequested = false;
+      setLoadingUiState(true);
+
+      try {
+        setProgress(0, true);
+        setStatus(`Iniciando leitura em blocos de <strong>${file.name}</strong>...`, 'info');
+        const summary = await parseCsvBlobStreaming(file, file.name);
+        dom.fileFormatBadge.textContent = state.hasEmbeddedShaCol ? 'CSV SIGNED' : 'CSV';
+
+        const limitNote = summary.hitRowLimit
+          ? ` (limite de ${summary.maxRows.toLocaleString('pt-BR')} linhas atingido)`
+          : '';
+
+        setStatus(
+          `CSV <strong>${file.name}</strong> carregado em Modo Dumb${limitNote}.`,
+          summary.hitRowLimit ? 'warn' : 'success',
+          `${summary.totalRows.toLocaleString('pt-BR')} linhas · ${summary.framesCount.toLocaleString('pt-BR')} frames`
+        );
+        setFramePosition(0, true);
+      } catch (err) {
+        setStatus(`Falha ao ler CSV: ${err.message}`, 'error');
+      } finally {
+        setLoadingUiState(false);
+      }
+    }
+
+    async function processManifestFile(file) {
+      if (!file) return;
+      try {
+        setStatus(`Lendo manifesto <strong>${file.name}</strong>...`, 'info');
+        const text = await file.text();
+        const count = parseManifestJson(text, file.name);
+        setStatus(
+          `Manifesto <strong>${file.name}</strong> carregado (${count} hashes SHA-256).`,
+          'success'
+        );
+        const frame = getCurrentFrame();
+        if (frame) {
+          await auditShaForCurrentFrame(frame);
+        }
+      } catch (err) {
+        setStatus(`Falha ao ler manifesto JSON: ${err.message}`, 'error');
+      }
+    }
+
+    async function loadQuickSampleCsv() {
+      if (state.isLoading) return;
+      stopPlayback();
+      state.cancelRequested = false;
+      setLoadingUiState(true);
+      try {
+        const sampleText = generateSampleCsvText(24, 800);
+        const blob = new Blob([sampleText], { type: 'text/csv' });
+        const summary = await parseCsvBlobStreaming(blob, 'amostra_bruta_teste.csv');
+        dom.fileFormatBadge.textContent = 'AMOSTRA';
+        setStatus(
+          'Amostra CSV bruta carregada para teste visual e de auditoria (sem física/simulação).',
+          'warn',
+          `${summary.totalRows.toLocaleString('pt-BR')} linhas · ${summary.framesCount} frames`
+        );
+        setFramePosition(0, true);
+      } catch (err) {
+        setStatus(`Erro ao gerar amostra: ${err.message}`, 'error');
+      } finally {
+        setLoadingUiState(false);
+      }
+    }
+
+    function bindEvents() {
+      const openCsvPicker = () => {
+        if (state.isLoading) return;
+        dom.csvFileInput.value = '';
+        dom.csvFileInput.click();
+      };
+      dom.btnAddCsv.addEventListener('click', openCsvPicker);
+      dom.btnOverlayAddCsv.addEventListener('click', openCsvPicker);
+
+      dom.btnCancelLoad.addEventListener('click', () => {
+        state.cancelRequested = true;
+      });
+
+      dom.csvFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) processCsvFile(file);
+      });
+
+      dom.btnAddManifest.addEventListener('click', () => {
+        dom.manifestFileInput.value = '';
+        dom.manifestFileInput.click();
+      });
+
+      dom.manifestFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) processManifestFile(file);
+      });
+
+      dom.btnSampleCsv.addEventListener('click', loadQuickSampleCsv);
+      dom.btnOverlaySample.addEventListener('click', loadQuickSampleCsv);
+
+      dom.btnPrevFrame.addEventListener('click', () => {
+        stopPlayback();
+        setFramePosition(state.currentFramePos - 1, true);
+      });
+
+      dom.btnNextFrame.addEventListener('click', () => {
+        stopPlayback();
+        setFramePosition(state.currentFramePos + 1, true);
+      });
+
+      dom.btnPlayPause.addEventListener('click', togglePlayPause);
+
+      dom.frameSlider.addEventListener('input', (e) => {
+        stopPlayback();
+        setFramePosition(Number(e.target.value), true);
+      });
+
+      dom.speedSelect.addEventListener('change', (e) => {
+        state.fps = Number(e.target.value) || 30;
+      });
+
+      dom.pointSizeSlider.addEventListener('input', (e) => {
+        state.pointSize = Number(e.target.value) || 3.5;
+        dom.pointSizeLabel.textContent = state.pointSize.toFixed(1);
+        renderWebGL();
+      });
+
+      dom.chkHighlightAnomalies.addEventListener('change', (e) => {
+        state.highlightAnomalies = Boolean(e.target.checked);
+        renderWebGL();
+      });
+
+      dom.chkShowBoundsGuide.addEventListener('change', (e) => {
+        state.showBoundsGuide = Boolean(e.target.checked);
+        renderWebGL();
+      });
+
+      dom.sphiThresholdInput.addEventListener('change', (e) => {
+        const val = Number(e.target.value);
+        state.sphiThreshold = Number.isFinite(val) && val >= 0 ? val : 2.0;
+        e.target.value = String(state.sphiThreshold);
+        recomputeThresholdFlags();
+      });
+
+      dom.glCanvas.addEventListener('click', handleCanvasInspectClick);
+
+      let dragCounter = 0;
+      dom.dropZone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        dom.dragActiveOverlay.classList.remove('hidden');
+      });
+
+      dom.dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      dom.dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) {
+          dom.dragActiveOverlay.classList.add('hidden');
+        }
+      });
+
+      dom.dropZone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dom.dragActiveOverlay.classList.add('hidden');
+
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        if (files.length === 0) return;
+
+        const csvFile = files.find((f) => f.name.toLowerCase().endsWith('.csv'));
+        const jsonFile = files.find((f) => f.name.toLowerCase().endsWith('.json'));
+
+        if (csvFile) {
+          await processCsvFile(csvFile);
+        }
+        if (jsonFile) {
+          await processManifestFile(jsonFile);
+        }
+        if (!csvFile && !jsonFile) {
+          await processCsvFile(files[0]);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        renderWebGL();
+      });
+      /* redimensiona o canvas quando o palco muda (rotação, barra do navegador, troca de layout) */
+      if (window.ResizeObserver) new ResizeObserver(() => renderWebGL()).observe(document.getElementById('dropZone'));
+    }
+
+    // ==========================================================================
+    // 10. LOOP DE REPRODUÇÃO DE FRAMES
+    // ==========================================================================
+    let lastTickTime = 0;
+    let accumulatorMs = 0;
+
+    function mainLoop(timestamp) {
+      if (!lastTickTime) lastTickTime = timestamp;
+      const deltaMs = timestamp - lastTickTime;
+      lastTickTime = timestamp;
+
+      if (state.isPlaying && state.frameIds.length > 1) {
+        const frameIntervalMs = 1000 / Math.max(1, state.fps);
+        accumulatorMs += deltaMs;
+
+        if (accumulatorMs >= frameIntervalMs) {
+          const steps = Math.floor(accumulatorMs / frameIntervalMs);
+          accumulatorMs %= frameIntervalMs;
+
+          let nextPos = state.currentFramePos + steps;
+          if (nextPos >= state.frameIds.length) {
+            nextPos = nextPos % state.frameIds.length;
+          }
+          setFramePosition(nextPos, true);
+        }
+      } else {
+        accumulatorMs = 0;
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      initWebGL();
+      renderAuditPanel();
+      requestAnimationFrame(mainLoop);
+    });
+  </script>
+</body>
+</html>
