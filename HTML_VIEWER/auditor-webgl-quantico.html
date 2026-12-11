@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <title>Auditor WebGL — Modo Dumb (CSV Grande)</title>
+  <style>
+    :root {
+      --void:#02040a; --cyan:#1fe6ff; --mint:#00ff66; --red:#ff3b6b; --amber:#ffc43d; --violet:#a98bff;
+      --ink:#d4f1ff; --dim:#86a3c0; --panel:rgba(5,12,24,.78); --hair:rgba(120,230,255,.16); --edge:rgba(120,230,255,.6);
+      --disp:'Michroma','Chakra Petch',system-ui,sans-serif;
+      --ui:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+      --mono:'Share Tech Mono',ui-monospace,Consolas,'Courier New',monospace;
+    }
+    * { box-sizing:border-box; }
+    html { color-scheme:dark; }
+    body {
+      margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--ink); font-family:var(--ui); font-variant-numeric:tabular-nums;
+      background:
+        radial-gradient(900px 520px at 10% -12%, rgba(86,52,255,.26), transparent 62%),
+        radial-gradient(820px 520px at 96% -4%, rgba(31,230,255,.16), transparent 60%),
+        var(--void);
+    }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+      background-image:linear-gradient(rgba(120,230,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(120,230,255,.04) 1px, transparent 1px);
+      background-size:46px 46px;
+      -webkit-mask-image:radial-gradient(ellipse at 50% 28%, #000 25%, transparent 78%); mask-image:radial-gradient(ellipse at 50% 28%, #000 25%, transparent 78%);
+    }
+    header, .progress-wrap, main { position:relative; z-index:1; }
+
+    /* Cabeçalho */
+    header {
+      padding:14px 24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;
+      background:linear-gradient(180deg, rgba(5,12,24,.9), rgba(5,12,24,.55)); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      border-bottom:1px solid var(--hair); box-shadow:0 1px 0 rgba(31,230,255,.08);
+    }
+    .brand { display:flex; align-items:center; gap:14px; }
+    .atom { width:40px; height:40px; flex:none; filter:drop-shadow(0 0 8px rgba(31,230,255,.55)); }
+    .atom ellipse { fill:none; stroke:var(--cyan); stroke-width:1.4; opacity:.85; }
+    .atom ellipse:nth-of-type(2) { stroke:var(--violet); }
+    .atom ellipse:nth-of-type(3) { stroke:var(--mint); opacity:.7; }
+    .atom .nucleus { fill:#fff; filter:drop-shadow(0 0 4px #fff); }
+    .atom .electron { fill:var(--cyan); }
+    .atom .orbit { transform-origin:50% 50%; animation:orbit 9s linear infinite; }
+    @keyframes orbit { to { transform:rotate(360deg); } }
+    header h1 { margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:10px; font:400 15px/1.2 var(--disp); letter-spacing:.06em; color:#eaffff; text-shadow:0 0 18px rgba(31,230,255,.5); }
+    .badge {
+      display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 9px; font:600 10.5px var(--ui); letter-spacing:.12em; color:var(--amber); text-shadow:none;
+      background:rgba(255,196,61,.08); box-shadow:inset 0 0 0 1px rgba(255,196,61,.4);
+      clip-path:polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+    .badge::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; box-shadow:0 0 8px currentColor; }
+    .controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+
+    button, .btn {
+      position:relative; display:inline-flex; align-items:center; gap:7px; padding:8px 15px; cursor:pointer;
+      font:600 12.5px var(--ui); letter-spacing:.06em; color:var(--ink); background:rgba(31,230,255,.06);
+      border:1px solid rgba(120,230,255,.22); border-radius:2px; transition:background .15s, border-color .15s, box-shadow .15s, color .15s, transform .1s;
+    }
+    button:hover:not(:disabled) { background:rgba(31,230,255,.15); border-color:var(--edge); color:#fff; box-shadow:0 0 20px rgba(31,230,255,.22); }
+    button:active:not(:disabled) { transform:scale(.96); }
+    button:disabled { opacity:.38; cursor:not-allowed; }
+    button.primary { color:#021018; border:0; background:linear-gradient(100deg, #1fe6ff, #7ab8ff 60%, #a98bff); box-shadow:0 0 24px rgba(31,230,255,.35);
+      clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); padding:9px 18px; }
+    button.primary:hover:not(:disabled) { filter:brightness(1.15); background:linear-gradient(100deg, #1fe6ff, #7ab8ff 60%, #a98bff); color:#021018; }
+    button.danger { color:#ff9db6; background:rgba(255,59,107,.08); border-color:rgba(255,59,107,.45); }
+    button.danger:hover:not(:disabled) { background:rgba(255,59,107,.2); border-color:var(--red); box-shadow:0 0 20px rgba(255,59,107,.3); color:#fff; }
+    button:focus-visible, input:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+
+    label.param { display:inline-flex; align-items:center; gap:8px; font:500 11.5px var(--ui); letter-spacing:.04em; color:var(--dim); }
+    input[type="number"] {
+      width:92px; padding:6px 8px; color:var(--cyan); background:rgba(2,6,14,.85); border:1px solid rgba(120,230,255,.2); border-radius:2px;
+      font:13px var(--mono); transition:border-color .2s, box-shadow .2s;
+    }
+    input[type="number"]:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 14px rgba(31,230,255,.35); }
+
+    /* Progresso */
+    .progress-wrap { display:flex; align-items:center; gap:16px; padding:10px 24px; font:13px var(--mono); border-bottom:1px solid rgba(120,230,255,.08); }
+    #pctLabel { min-width:56px; color:var(--cyan); text-shadow:0 0 12px rgba(31,230,255,.5); font-size:15px; }
+    .bar-bg { flex:1; height:4px; background:rgba(255,255,255,.07); border-radius:2px; overflow:hidden; position:relative; }
+    .bar-fill { height:100%; width:0%; border-radius:2px; background:linear-gradient(90deg, #5c2bff, #1fe6ff 70%, #d9ffeb); box-shadow:0 0 14px rgba(31,230,255,.8); transition:width .12s linear; }
+    body.busy .bar-bg::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); width:30%; animation:sweep 1.1s linear infinite; }
+    @keyframes sweep { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+    .status-msg { display:flex; align-items:center; gap:9px; max-width:48vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); font:500 12px var(--ui); }
+    .status-msg::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; box-shadow:0 0 9px currentColor; }
+    .status-msg.err { color:var(--red); } .status-msg.ok { color:var(--mint); }
+
+    /* Painéis com colchetes de canto */
+    .viewport-card, .card {
+      --b:var(--edge);
+      background:
+        linear-gradient(var(--b),var(--b)) top left / 16px 1.5px no-repeat, linear-gradient(var(--b),var(--b)) top left / 1.5px 16px no-repeat,
+        linear-gradient(var(--b),var(--b)) top right / 16px 1.5px no-repeat, linear-gradient(var(--b),var(--b)) top right / 1.5px 16px no-repeat,
+        linear-gradient(var(--b),var(--b)) bottom left / 16px 1.5px no-repeat, linear-gradient(var(--b),var(--b)) bottom left / 1.5px 16px no-repeat,
+        linear-gradient(var(--b),var(--b)) bottom right / 16px 1.5px no-repeat, linear-gradient(var(--b),var(--b)) bottom right / 1.5px 16px no-repeat,
+        linear-gradient(180deg, rgba(31,230,255,.07), transparent 38%), var(--panel);
+      background-origin:border-box; border:1px solid var(--hair); border-radius:3px;
+      box-shadow:0 0 50px rgba(31,230,255,.05), inset 0 0 40px rgba(31,230,255,.03);
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    }
+    main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; padding:16px 24px 24px; min-height:0; }
+    @media (max-width:960px) {
+      main { grid-template-columns:minmax(0,1fr); padding:14px 14px 20px; }
+      header, .progress-wrap { padding-left:14px; padding-right:14px; }
+      .progress-wrap { flex-wrap:wrap; gap:8px 14px; }
+      .bar-bg { order:2; flex-basis:100%; }
+      .status-msg { order:3; flex-basis:100%; max-width:none; white-space:normal; }
+      .canvas-box { flex:none; aspect-ratio:16/10; }
+      #frameLabel { white-space:normal; }
+    }
+    .viewport-card { padding:12px; display:flex; flex-direction:column; gap:12px; }
+    .card { padding:14px 16px; }
+    .card h2 { display:flex; align-items:center; gap:10px; margin:0 0 12px; font:600 11.5px var(--ui); letter-spacing:.15em; text-transform:uppercase; color:var(--cyan); }
+    .card h2::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, rgba(120,230,255,.35), transparent); }
+
+    /* Viewport */
+    .canvas-box { position:relative; width:100%; flex:1; min-height:320px; background:#02050c; border:1px solid var(--hair); border-radius:2px; overflow:hidden; cursor:crosshair; }
+    canvas { width:100%; height:100%; display:block; }
+    #fxCanvas { position:absolute; inset:0; pointer-events:none; }
+    .canvas-box::after { content:""; position:absolute; left:0; right:0; top:-20%; height:18%; pointer-events:none; background:linear-gradient(180deg, transparent, rgba(31,230,255,.05), transparent); animation:scan 8s linear infinite; }
+    @keyframes scan { to { top:110%; } }
+    .legend { position:absolute; right:18px; top:26px; bottom:34px; display:none; flex-direction:column; align-items:flex-end; gap:7px; font:11px var(--mono); color:var(--dim); pointer-events:none; }
+    .legend b { font:600 12px var(--ui); color:var(--cyan); }
+    .legend-bar { flex:1; width:6px; border-radius:3px; background:linear-gradient(to top, #5c2bff 0%, #1f7aff 33.3%, #1fe6ff 66.7%, #d9ffeb 100%); box-shadow:0 0 14px rgba(31,230,255,.45); }
+    .cursor-read { position:absolute; left:16px; bottom:24px; display:none; font:12px var(--mono); color:var(--cyan); text-shadow:0 0 10px rgba(31,230,255,.6); pointer-events:none; }
+    .canvas-box.has-data .legend { display:flex; }
+    .canvas-box.has-data.hover .cursor-read { display:block; }
+    .empty-state { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; padding:20px; pointer-events:none; }
+    .canvas-box.has-data .empty-state { display:none; }
+    .empty-state svg { width:96px; height:96px; opacity:.55; margin-bottom:6px; filter:drop-shadow(0 0 14px rgba(31,230,255,.5)); }
+    .empty-state svg ellipse { fill:none; stroke:var(--cyan); stroke-width:1; }
+    .empty-state svg ellipse:nth-of-type(2) { stroke:var(--violet); } .empty-state svg ellipse:nth-of-type(3) { stroke:var(--mint); }
+    .empty-state svg circle { fill:#fff; }
+    .empty-state strong { font:400 13px var(--disp); letter-spacing:.1em; color:#eaffff; text-shadow:0 0 16px rgba(31,230,255,.5); }
+    .empty-state span { font:500 12.5px var(--ui); color:var(--dim); max-width:46ch; }
+
+    .playback-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+    #btnPlay { min-width:78px; justify-content:center; }
+    input[type="range"] { flex:1; min-width:140px; -webkit-appearance:none; appearance:none; height:22px; background:transparent; cursor:pointer; margin:0; }
+    input[type="range"]::-webkit-slider-runnable-track { height:2px; background:linear-gradient(90deg, rgba(31,230,255,.75), rgba(31,230,255,.12)); }
+    input[type="range"]::-moz-range-track { height:2px; background:rgba(31,230,255,.3); }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; margin-top:-5px; background:var(--cyan); border:0; border-radius:1px; transform:rotate(45deg); box-shadow:0 0 12px var(--cyan); }
+    input[type="range"]::-moz-range-thumb { width:12px; height:12px; background:var(--cyan); border:0; border-radius:1px; box-shadow:0 0 12px var(--cyan); }
+    input[type="range"]:disabled { opacity:.35; cursor:not-allowed; }
+    .mono { font-family:var(--mono); }
+    #frameLabel { font:13px var(--mono); color:var(--ink); white-space:nowrap; }
+
+    /* Painel lateral */
+    .side-panel { display:flex; flex-direction:column; gap:14px; min-width:0; }
+    .side-panel .card, .viewport-card { min-width:0; }
+    .kv { display:grid; grid-template-columns:auto 1fr; gap:7px 14px; font:12.5px var(--mono); }
+    .kv span { padding-bottom:5px; border-bottom:1px dotted rgba(120,230,255,.16); }
+    .kv span:nth-child(odd) { color:var(--dim); font-family:var(--ui); font-size:12px; }
+    .kv span:nth-child(even) { text-align:right; word-break:break-all; color:#fff; }
+    #curHash { color:var(--mint); text-shadow:0 0 10px rgba(0,255,102,.45); }
+    #metaFrames, #curCount, #curFrameId { color:var(--cyan); }
+    .glyph-label { margin:14px 0 6px; font:500 11px var(--ui); letter-spacing:.04em; color:var(--dim); }
+    .hash-glyph { display:flex; align-items:flex-end; gap:3px; height:34px; padding:4px 6px; background:rgba(2,6,14,.7); border:1px solid var(--hair); border-radius:2px; }
+    .hash-glyph:empty::after { content:"sem hash neste frame"; align-self:center; font:11px var(--ui); color:var(--dim); }
+    .hash-glyph i { flex:1; min-width:3px; border-radius:1px 1px 0 0; box-shadow:0 0 8px currentColor; }
+    .sample-box { padding:10px; max-height:170px; overflow:auto; white-space:pre; font:11.5px/1.5 var(--mono); color:#bfe8ff; background:rgba(1,4,10,.85); border:1px solid var(--hair); border-radius:2px; scrollbar-width:thin; scrollbar-color:rgba(31,230,255,.35) transparent; }
+    .hint { margin-top:12px; font:12px/1.5 var(--ui); color:var(--dim); }
+    .hint code { font:12px var(--mono); color:var(--cyan); }
+
+    /* Vista 2D / 3D */
+    .canvas-box.mode3d { cursor:grab; touch-action:none; }
+    .canvas-box.mode3d.dragging { cursor:grabbing; }
+    .canvas-box.mode3d .cursor-read { display:none !important; }
+    .canvas-box:not(.mode3d) .only3d, .canvas-box:not(.mode3d) .view-hint { display:none !important; }
+    .view-tools { position:absolute; left:42px; top:12px; z-index:3; display:flex; gap:6px; align-items:center; cursor:default; }
+    .view-tools button { height:27px; padding:0 11px; font:600 11.5px var(--ui); letter-spacing:.06em; background:rgba(2,6,14,.78); }
+    .view-tools button.on { color:var(--cyan); border-color:rgba(31,230,255,.65); background:rgba(31,230,255,.14); box-shadow:0 0 14px rgba(31,230,255,.2); }
+    .seg { display:flex; }
+    .seg button { border-radius:0; }
+    .seg button + button { margin-left:-1px; }
+    .view-hint { position:absolute; left:42px; bottom:24px; display:none; font:11.5px var(--ui); color:var(--dim); letter-spacing:.03em; pointer-events:none; text-shadow:0 0 8px rgba(2,4,10,.95); }
+    .canvas-box.mode3d.has-data .view-hint { display:block; }
+    @media (max-width:560px) { .view-hint { display:none !important; } .view-tools { left:40px; } }
+    @media (prefers-reduced-motion:reduce) { .atom .orbit, .canvas-box::after, body.busy .bar-bg::after { animation:none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="atom" viewBox="0 0 48 48" aria-hidden="true">
+        <ellipse cx="24" cy="24" rx="20" ry="7.5"/>
+        <ellipse cx="24" cy="24" rx="20" ry="7.5" transform="rotate(60 24 24)"/>
+        <ellipse cx="24" cy="24" rx="20" ry="7.5" transform="rotate(120 24 24)"/>
+        <circle class="nucleus" cx="24" cy="24" r="2.6"/>
+        <g class="orbit"><circle class="electron" cx="44" cy="24" r="2.2"/></g>
+      </svg>
+      <h1>Auditor WebGL<span class="badge">MODO DUMB • SEM FÓRMULAS</span></h1>
+    </div>
+
+    <div class="controls">
+      <input type="file" id="csvInput" accept=".csv,text/csv" hidden />
+      <button type="button" id="btnAdd" class="primary">Adicionar CSV</button>
+      <button type="button" id="btnCancel" class="danger" disabled>Cancelar leitura</button>
+
+      <label class="param" title="Limite de linhas ingeridas para não travar em arquivos de centenas de MB">
+        Máx. linhas
+        <input type="number" id="maxRowsInput" value="500000" min="100" max="20000000" step="50000" />
+      </label>
+
+      <label class="param" title="1 = lê todos os frames; 2 = lê 1 a cada 2 frames, etc.">
+        Passo frame
+        <input type="number" id="frameStrideInput" value="1" min="1" max="500" step="1" />
+      </label>
+
+      <label class="param" title="Tamanho do ponto em pixels no WebGL">
+        Ponto (px)
+        <input type="number" id="pointSizeInput" value="2.5" min="1" max="12" step="0.5" />
+      </label>
+    </div>
+  </header>
+
+  <div class="progress-wrap">
+    <span id="pctLabel">0.0%</span>
+    <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+    <span id="statusMsg" class="status-msg">Aguardando arquivo CSV (frame, p_id, x, y, phi, sha256_integrity)</span>
+  </div>
+
+  <main>
+    <section class="viewport-card">
+      <div class="canvas-box mode3d" id="canvasBox">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="fxCanvas"></canvas>
+        <div class="legend"><b>φ</b><span id="legMax">-</span><div class="legend-bar"></div><span id="legMin">-</span></div>
+        <div class="cursor-read" id="cursorRead"></div>
+        <div class="view-hint" id="viewHint">Arraste: girar · Roda ou pinça: zoom · Duplo clique: resetar</div>
+        <div class="view-tools" id="viewTools">
+          <div class="seg">
+            <button type="button" id="btn2d" aria-pressed="false">2D</button>
+            <button type="button" id="btn3d" class="on" aria-pressed="true">3D</button>
+          </div>
+          <button type="button" id="btnSpin" class="only3d on" aria-pressed="true" title="Giro automático quando você não está mexendo">Girar</button>
+          <button type="button" id="btnReset" class="only3d" title="Voltar a câmera ao ângulo inicial">Resetar</button>
+        </div>
+        <div class="empty-state">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <ellipse cx="24" cy="24" rx="20" ry="7.5"/>
+            <ellipse cx="24" cy="24" rx="20" ry="7.5" transform="rotate(60 24 24)"/>
+            <ellipse cx="24" cy="24" rx="20" ry="7.5" transform="rotate(120 24 24)"/>
+            <circle cx="24" cy="24" r="2.2"/>
+          </svg>
+          <strong>Aguardando dados</strong>
+          <span>Use “Adicionar CSV” para projetar os frames. O arquivo precisa ter frame, x, y e phi; p_id e sha256_integrity são opcionais.</span>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <button type="button" id="btnPlay" disabled>Play</button>
+        <input type="range" id="frameSlider" min="0" max="0" value="0" disabled />
+        <span id="frameLabel" class="mono">Frame: - / -</span>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="card">
+        <h2>Resumo da Ingestão</h2>
+        <div class="kv">
+          <span>Arquivo</span><span id="metaFile">-</span>
+          <span>Tamanho</span><span id="metaSize">-</span>
+          <span>Colunas</span><span id="metaCols">-</span>
+          <span>Linhas lidas</span><span id="metaRows">0</span>
+          <span>Frames carregados</span><span id="metaFrames">0</span>
+          <span>X [min, max]</span><span id="metaX">-</span>
+          <span>Y [min, max]</span><span id="metaY">-</span>
+          <span>φ [min, max]</span><span id="metaPhi">-</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Auditoria do Frame Atual</h2>
+        <div class="kv">
+          <span>Índice frame</span><span id="curFrameId">-</span>
+          <span>Pontos no frame</span><span id="curCount">0</span>
+          <span>SHA-256 (1º reg.)</span><span id="curHash">-</span>
+        </div>
+        <div class="glyph-label">Assinatura visual do hash (16 bytes)</div>
+        <div class="hash-glyph" id="hashGlyph"></div>
+        <div class="hint">
+          O WebGL apenas projeta os valores brutos de <code>x</code> e <code>y</code> normalizados pelo intervalo lido e mapeia <code>phi</code> entre min e max em escala de cor. Nenhum cálculo físico é executado. O halo e o brilho dos pontos são só estéticos e não mudam nenhuma posição. Na vista 3D, a profundidade usa o valor bruto de <code>phi</code> normalizado entre min e max (o CSV não tem coluna z).
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Amostra Bruta do Frame (5 linhas)</h2>
+        <div id="sampleBox" class="sample-box">Nenhum dado carregado.</div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB por bloco
+
+      // Elementos da interface
+      const csvInput = document.getElementById("csvInput");
+      const btnAdd = document.getElementById("btnAdd");
+      const btnCancel = document.getElementById("btnCancel");
+      const btnPlay = document.getElementById("btnPlay");
+      const frameSlider = document.getElementById("frameSlider");
+      const maxRowsInput = document.getElementById("maxRowsInput");
+      const frameStrideInput = document.getElementById("frameStrideInput");
+      const pointSizeInput = document.getElementById("pointSizeInput");
+
+      const pctLabel = document.getElementById("pctLabel");
+      const barFill = document.getElementById("barFill");
+      const statusMsg = document.getElementById("statusMsg");
+
+      const metaFile = document.getElementById("metaFile");
+      const metaSize = document.getElementById("metaSize");
+      const metaCols = document.getElementById("metaCols");
+      const metaRows = document.getElementById("metaRows");
+      const metaFrames = document.getElementById("metaFrames");
+      const metaX = document.getElementById("metaX");
+      const metaY = document.getElementById("metaY");
+      const metaPhi = document.getElementById("metaPhi");
+
+      const curFrameId = document.getElementById("curFrameId");
+      const curCount = document.getElementById("curCount");
+      const curHash = document.getElementById("curHash");
+      const frameLabel = document.getElementById("frameLabel");
+      const sampleBox = document.getElementById("sampleBox");
+
+      const canvas = document.getElementById("glCanvas");
+      const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+      const fxCanvas = document.getElementById("fxCanvas");
+      const fxc = fxCanvas.getContext("2d");
+      const canvasBox = document.getElementById("canvasBox");
+      const legMax = document.getElementById("legMax");
+      const legMin = document.getElementById("legMin");
+      const cursorRead = document.getElementById("cursorRead");
+      const hashGlyph = document.getElementById("hashGlyph");
+      const mouse = { x: null, y: null, raf: 0 };
+
+      // Estado da aplicação
+      let cancelRequested = false;
+      let isPlaying = false;
+      let playTimer = null;
+      let currentFrameIndex = 0;
+
+      // Estrutura por frame: { frameId, pIds, xs, ys, phis, hashes, count }
+      let framesList = [];
+      let bounds = {
+        minX: Infinity, maxX: -Infinity,
+        minY: Infinity, maxY: -Infinity,
+        minPhi: Infinity, maxPhi: -Infinity
+      };
+
+      function setStatus(msg, type = "") {
+        statusMsg.textContent = msg;
+        statusMsg.className = "status-msg" + (type ? " " + type : "");
+      }
+
+      function setProgress(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        pctLabel.textContent = clamped.toFixed(1) + "%";
+        barFill.style.width = clamped.toFixed(1) + "%";
+      }
+
+      // --- Inicialização WebGL (Modo Dumb: sem fórmulas físicas) ---
+      let glProgram = null;
+      let posBuffer = null;
+      let valBuffer = null;
+      let uBoundsLoc = null;
+      let uPointSizeLoc = null;
+      let uAlphaLoc = null;
+      let maxPointSize = 64;
+      let uModeLoc = null, uMvpLoc = null, uCubeLoc = null, uRefLoc = null;
+      let uploadedFrame = null;   // evita reenviar buffers quando so a camera muda
+      let auditedFrame = null;    // evita reescrever o painel de auditoria a cada quadro
+
+      // --- Camera 3D (orbital) ---
+      const CUBE = 0.85;
+      const CAM_DEFAULT = { yaw: -0.65, pitch: 0.38, dist: 3.6 };
+      const reduceMotionPref = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const cam = { yaw: CAM_DEFAULT.yaw, pitch: CAM_DEFAULT.pitch, dist: CAM_DEFAULT.dist, spin: !reduceMotionPref };
+      let mode3d = true;
+      let lastMVP = null;
+      let lastInteract = 0;
+
+      function mat4Mul(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          for (let r = 0; r < 4; r++) {
+            let sum = 0;
+            for (let k = 0; k < 4; k++) sum += a[k * 4 + r] * b[c * 4 + k];
+            o[c * 4 + r] = sum;
+          }
+        }
+        return o;
+      }
+      function mat4Persp(fovy, aspect, near, far) {
+        const f = 1 / Math.tan(fovy / 2), o = new Float32Array(16);
+        o[0] = f / aspect; o[5] = f; o[10] = (far + near) / (near - far); o[11] = -1; o[14] = (2 * far * near) / (near - far);
+        return o;
+      }
+      function mat4RotX(a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return new Float32Array([1, 0, 0, 0,  0, c, s, 0,  0, -s, c, 0,  0, 0, 0, 1]);
+      }
+      function mat4RotY(a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return new Float32Array([c, 0, -s, 0,  0, 1, 0, 0,  s, 0, c, 0,  0, 0, 0, 1]);
+      }
+      function mat4Trans(x, y, z) {
+        const o = new Float32Array([1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1]);
+        o[12] = x; o[13] = y; o[14] = z;
+        return o;
+      }
+      function cameraMatrix(aspect) {
+        const P = mat4Persp(Math.PI * 0.25, aspect, 0.1, 50);
+        const V = mat4Mul(mat4Trans(0, 0, -cam.dist), mat4Mul(mat4RotX(cam.pitch), mat4RotY(cam.yaw)));
+        return mat4Mul(P, V);
+      }
+      function project(M, x, y, z, W, H) {
+        const cx = M[0] * x + M[4] * y + M[8] * z + M[12];
+        const cy = M[1] * x + M[5] * y + M[9] * z + M[13];
+        const cw = M[3] * x + M[7] * y + M[11] * z + M[15];
+        return { x: ((cx / cw + 1) / 2) * W, y: ((1 - cy / cw) / 2) * H, w: cw };
+      }
+
+      function initWebGL() {
+        if (!gl) {
+          setStatus("WebGL não disponível neste navegador.", "err");
+          return;
+        }
+
+        const vsSource = `
+          attribute vec2 a_pos;
+          attribute float a_val;
+          uniform vec4 u_bounds; // minX, maxX, minY, maxY
+          uniform float u_pointSize;
+          uniform float u_mode;  // 0 = vista 2D, 1 = vista 3D
+          uniform mat4 u_mvp;
+          uniform float u_cube;
+          uniform float u_ref;
+          varying float v_val;
+          varying float v_depth;
+
+          void main() {
+            float dx = max(u_bounds.y - u_bounds.x, 1e-9);
+            float dy = max(u_bounds.w - u_bounds.z, 1e-9);
+            float nx = ((a_pos.x - u_bounds.x) / dx) * 2.0 - 1.0;
+            float ny = ((a_pos.y - u_bounds.z) / dy) * 2.0 - 1.0;
+            v_val = a_val;
+            v_depth = 0.0;
+            if (u_mode < 0.5) {
+              gl_Position = vec4(nx * 0.92, ny * 0.92, 0.0, 1.0);
+              gl_PointSize = u_pointSize;
+            } else {
+              // Terceiro eixo = phi bruto normalizado (a_val ja esta em [0..1])
+              float nz = a_val * 2.0 - 1.0;
+              gl_Position = u_mvp * vec4(vec3(nx, ny, nz) * u_cube, 1.0);
+              float w = max(gl_Position.w, 0.05);
+              gl_PointSize = u_pointSize * clamp(u_ref / w, 0.45, 2.4);
+              v_depth = clamp((w - (u_ref - 1.7)) / 3.4, 0.0, 1.0);
+            }
+          }
+        `;
+
+        const fsSource = `
+          precision mediump float;
+          varying float v_val;
+          varying float v_depth;
+          uniform float u_alpha;
+
+          void main() {
+            // Sprite circular com borda suave (apenas estética)
+            vec2 c = gl_PointCoord - vec2(0.5);
+            float d = length(c) * 2.0;
+            if (d > 1.0) discard;
+            float fall = 1.0 - smoothstep(0.3, 1.0, d);
+
+            // Mapeamento linear direto de valor normalizado [0..1] para cor
+            float t = clamp(v_val, 0.0, 1.0);
+            vec3 c0 = vec3(0.36, 0.17, 1.00);
+            vec3 c1 = vec3(0.12, 0.48, 1.00);
+            vec3 c2 = vec3(0.12, 0.90, 1.00);
+            vec3 c3 = vec3(0.85, 1.00, 0.92);
+            vec3 col = t < 0.3333
+              ? mix(c0, c1, t * 3.0)
+              : (t < 0.6667 ? mix(c1, c2, (t - 0.3333) * 3.0) : mix(c2, c3, (t - 0.6667) * 3.0));
+            // Pontos distantes ficam mais tenues (so na vista 3D)
+            float fade = mix(1.0, 0.35, v_depth);
+            gl_FragColor = vec4(col * (1.0 + fall * 0.5), u_alpha * fall * fade);
+          }
+        `;
+
+        function compile(type, src) {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+            throw new Error(gl.getShaderInfoLog(s) || "Erro ao compilar shader");
+          }
+          return s;
+        }
+
+        const vs = compile(gl.VERTEX_SHADER, vsSource);
+        const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+        glProgram = gl.createProgram();
+        gl.attachShader(glProgram, vs);
+        gl.attachShader(glProgram, fs);
+        gl.linkProgram(glProgram);
+
+        if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(glProgram) || "Erro ao linkar programa WebGL");
+        }
+
+        gl.useProgram(glProgram);
+        posBuffer = gl.createBuffer();
+        valBuffer = gl.createBuffer();
+        uBoundsLoc = gl.getUniformLocation(glProgram, "u_bounds");
+        uPointSizeLoc = gl.getUniformLocation(glProgram, "u_pointSize");
+        uAlphaLoc = gl.getUniformLocation(glProgram, "u_alpha");
+        uModeLoc = gl.getUniformLocation(glProgram, "u_mode");
+        uMvpLoc = gl.getUniformLocation(glProgram, "u_mvp");
+        uCubeLoc = gl.getUniformLocation(glProgram, "u_cube");
+        uRefLoc = gl.getUniformLocation(glProgram, "u_ref");
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        const rng = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+        if (rng && rng[1]) maxPointSize = rng[1];
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(1, Math.floor(rect.width * dpr));
+        const h = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        if (fxCanvas.width !== w || fxCanvas.height !== h) {
+          fxCanvas.width = w;
+          fxCanvas.height = h;
+        }
+        if (gl) {
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      function renderFrame(idx) {
+        resizeCanvas();
+        if (!gl || !glProgram) return;
+
+        lastMVP = cameraMatrix(canvas.width / Math.max(canvas.height, 1));
+
+        gl.clearColor(0.008, 0.016, 0.035, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        updateChrome();
+
+        if (!framesList.length || idx < 0 || idx >= framesList.length) {
+          return;
+        }
+
+        const f = framesList[idx];
+        const n = f.count;
+        if (n === 0) return;
+
+        gl.useProgram(glProgram);
+
+        // Envia os buffers apenas quando o frame muda (a camera nao exige reenvio)
+        if (uploadedFrame !== f) {
+          const xy = new Float32Array(n * 2);
+          const normPhi = new Float32Array(n);
+          const phiSpan = Math.max(bounds.maxPhi - bounds.minPhi, 1e-9);
+          for (let i = 0; i < n; i++) {
+            xy[i * 2] = f.xs[i];
+            xy[i * 2 + 1] = f.ys[i];
+            normPhi[i] = (f.phis[i] - bounds.minPhi) / phiSpan;
+          }
+          gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, xy, gl.DYNAMIC_DRAW);
+          gl.bindBuffer(gl.ARRAY_BUFFER, valBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, normPhi, gl.DYNAMIC_DRAW);
+          uploadedFrame = f;
+        }
+
+        const aPos = gl.getAttribLocation(glProgram, "a_pos");
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const aVal = gl.getAttribLocation(glProgram, "a_val");
+        gl.bindBuffer(gl.ARRAY_BUFFER, valBuffer);
+        gl.enableVertexAttribArray(aVal);
+        gl.vertexAttribPointer(aVal, 1, gl.FLOAT, false, 0, 0);
+
+        gl.uniform4f(
+          uBoundsLoc,
+          Number.isFinite(bounds.minX) ? bounds.minX : 0,
+          Number.isFinite(bounds.maxX) ? bounds.maxX : 1,
+          Number.isFinite(bounds.minY) ? bounds.minY : 0,
+          Number.isFinite(bounds.maxY) ? bounds.maxY : 1
+        );
+        gl.uniform1f(uModeLoc, mode3d ? 1 : 0);
+        gl.uniformMatrix4fv(uMvpLoc, false, lastMVP);
+        gl.uniform1f(uCubeLoc, CUBE);
+        gl.uniform1f(uRefLoc, cam.dist);
+
+        const dprNow = window.devicePixelRatio || 1;
+        const basePx = (parseFloat(pointSizeInput.value) || 2.5) * dprNow;
+        const alphaN = Math.min(1.0, Math.max(0.25, 40 / Math.pow(Math.max(n, 1), 0.45)));
+
+        // Passe 1: halo largo e tênue. Passe 2: núcleo do ponto.
+        gl.uniform1f(uPointSizeLoc, Math.min(basePx * 5, maxPointSize));
+        gl.uniform1f(uAlphaLoc, alphaN * 0.2);
+        gl.drawArrays(gl.POINTS, 0, n);
+        gl.uniform1f(uPointSizeLoc, Math.min(basePx, maxPointSize));
+        gl.uniform1f(uAlphaLoc, alphaN);
+        gl.drawArrays(gl.POINTS, 0, n);
+
+        // Painel de auditoria: só reescreve quando o frame muda
+        if (auditedFrame !== f) {
+          auditedFrame = f;
+          curFrameId.textContent = String(f.frameId);
+          curCount.textContent = n.toLocaleString("pt-BR");
+          curHash.textContent = f.hashes[0] ? f.hashes[0].slice(0, 18) + "..." : "-";
+          renderHashGlyph(f.hashes[0]);
+          frameLabel.textContent = `Frame: ${idx + 1} / ${framesList.length} (id=${f.frameId})`;
+
+          const previewLines = [];
+          const limit = Math.min(5, n);
+          for (let i = 0; i < limit; i++) {
+            previewLines.push(
+              `${f.frameId}, p_id=${f.pIds[i]}, x=${f.xs[i].toFixed(6)}, y=${f.ys[i].toFixed(6)}, phi=${f.phis[i].toFixed(6)}`
+            );
+          }
+          sampleBox.textContent = previewLines.join("\n") || "Sem linhas no frame.";
+        }
+      }
+
+      // --- Validação de Cabeçalho Compatível ---
+      function resolveColumnMap(rawHeader) {
+        const cols = rawHeader.map((c) => c.replace(/^\uFEFF/, "").trim());
+        const lower = cols.map((c) => c.toLowerCase());
+
+        // Aceita esquema Lyra signed: frame, p_id, x, y, phi, sha256_integrity
+        // e também esquema legado: frame_idx, x, y, s_phi
+        const idxFrame = lower.indexOf("frame") !== -1 ? lower.indexOf("frame") : lower.indexOf("frame_idx");
+        const idxPid = lower.indexOf("p_id");
+        const idxX = lower.indexOf("x");
+        const idxY = lower.indexOf("y");
+        const idxPhi = lower.indexOf("phi") !== -1 ? lower.indexOf("phi") : lower.indexOf("s_phi");
+        const idxHash = lower.indexOf("sha256_integrity");
+
+        if (idxFrame === -1 || idxX === -1 || idxY === -1 || idxPhi === -1) {
+          throw new Error(
+            `Cabeçalho incompatível. Encontrado: [${cols.join(", ")}]. Esperado frame/frame_idx, x, y, phi/s_phi.`
+          );
+        }
+
+        return { cols, idxFrame, idxPid, idxX, idxY, idxPhi, idxHash };
+      }
+
+      function stopPlayback() {
+        isPlaying = false;
+        btnPlay.textContent = "Play";
+        if (playTimer !== null) {
+          clearInterval(playTimer);
+          playTimer = null;
+        }
+      }
+
+      function resetState() {
+        stopPlayback();
+        uploadedFrame = null;
+        auditedFrame = null;
+        framesList = [];
+        currentFrameIndex = 0;
+        bounds = {
+          minX: Infinity, maxX: -Infinity,
+          minY: Infinity, maxY: -Infinity,
+          minPhi: Infinity, maxPhi: -Infinity
+        };
+        frameSlider.value = "0";
+        frameSlider.max = "0";
+        frameSlider.disabled = true;
+        btnPlay.disabled = true;
+        metaRows.textContent = "0";
+        metaFrames.textContent = "0";
+        metaX.textContent = "-";
+        metaY.textContent = "-";
+        metaPhi.textContent = "-";
+        curFrameId.textContent = "-";
+        curCount.textContent = "0";
+        curHash.textContent = "-";
+        renderHashGlyph("");
+        frameLabel.textContent = "Frame: - / -";
+        sampleBox.textContent = "Carregando...";
+        setProgress(0);
+      }
+
+      function updateSummaryUI(totalRowsRead) {
+        metaRows.textContent = totalRowsRead.toLocaleString("pt-BR");
+        metaFrames.textContent = framesList.length.toLocaleString("pt-BR");
+        if (Number.isFinite(bounds.minX)) {
+          metaX.textContent = `${bounds.minX.toFixed(4)} .. ${bounds.maxX.toFixed(4)}`;
+          metaY.textContent = `${bounds.minY.toFixed(4)} .. ${bounds.maxY.toFixed(4)}`;
+          metaPhi.textContent = `${bounds.minPhi.toFixed(4)} .. ${bounds.maxPhi.toFixed(4)}`;
+        }
+      }
+
+      // --- Assinatura visual do hash: 16 bytes -> 16 barras coloridas ---
+      function renderHashGlyph(h) {
+        hashGlyph.replaceChildren();
+        if (!h || h.length < 32) return;
+        for (let i = 0; i < 32; i += 2) {
+          const v = parseInt(h.substr(i, 2), 16);
+          if (Number.isNaN(v)) continue;
+          const bar = document.createElement("i");
+          const hue = (190 + Math.round((v / 255) * 170)) % 360;
+          bar.style.background = `hsl(${hue} 95% ${48 + (v % 4) * 6}%)`;
+          bar.style.color = `hsl(${hue} 95% 55%)`;
+          bar.style.height = (28 + (v % 6) * 14) + "%";
+          hashGlyph.appendChild(bar);
+        }
+      }
+
+      // --- Camada decorativa/informativa (grade com eixos reais, mira, reticulas) ---
+      function niceStep(span, target) {
+        const raw = span / target;
+        const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+        const m = raw / pow;
+        return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * pow;
+      }
+
+      function fmtTick(v, step) {
+        const dec = Math.min(8, Math.max(0, -Math.floor(Math.log10(step))));
+        return v.toFixed(dec);
+      }
+
+      // Caixa 3D, piso e eixos com valores reais dos dados
+      function draw3DOverlay(W, H, dpr) {
+        if (!lastMVP) return;
+        const P = (x, y, z) => project(lastMVP, x * CUBE, y * CUBE, z * CUBE, W, H);
+        const dx = bounds.maxX - bounds.minX, dy = bounds.maxY - bounds.minY, dp = bounds.maxPhi - bounds.minPhi;
+        const okSpan = dx > 1e-9 && dy > 1e-9 && dp > 1e-9;
+        const norm = (v, min, span) => ((v - min) / span) * 2 - 1;
+        const line = (a, b) => { fxc.beginPath(); fxc.moveTo(a.x, a.y); fxc.lineTo(b.x, b.y); fxc.stroke(); };
+
+        // piso (y = -1) com linhas nos ticks de x e de phi
+        let tx = [], ty = [], tp = [], sx = 1, sy = 1, sp = 1;
+        if (okSpan) {
+          sx = niceStep(dx, 5); sy = niceStep(dy, 5); sp = niceStep(dp, 5);
+          for (let v = Math.ceil(bounds.minX / sx) * sx, c = 0; v <= bounds.maxX && c < 30; v += sx, c++) tx.push(v);
+          for (let v = Math.ceil(bounds.minY / sy) * sy, c = 0; v <= bounds.maxY && c < 30; v += sy, c++) ty.push(v);
+          for (let v = Math.ceil(bounds.minPhi / sp) * sp, c = 0; v <= bounds.maxPhi && c < 30; v += sp, c++) tp.push(v);
+          fxc.lineWidth = dpr;
+          fxc.strokeStyle = "rgba(120,230,255,0.10)";
+          for (const v of tx) { const nx = norm(v, bounds.minX, dx); line(P(nx, -1, -1), P(nx, -1, 1)); }
+          for (const v of tp) { const nz = norm(v, bounds.minPhi, dp); line(P(-1, -1, nz), P(1, -1, nz)); }
+        }
+
+        // arestas da caixa: as mais proximas da camera ficam mais claras
+        const corners = [];
+        for (let i = 0; i < 8; i++) corners.push(P(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1));
+        const edges = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+        fxc.lineWidth = dpr;
+        for (const [a, b] of edges) {
+          const w = (corners[a].w + corners[b].w) / 2;
+          const alpha = Math.max(0.1, Math.min(0.55, 0.5 - (w - cam.dist) * 0.2));
+          fxc.strokeStyle = `rgba(120,230,255,${alpha.toFixed(3)})`;
+          line(corners[a], corners[b]);
+        }
+
+        // eixos a partir do canto (-1,-1,-1): x ciano, y verde, phi violeta
+        const o = P(-1, -1, -1);
+        const axes = [
+          { end: P(1, -1, -1), tip: P(1.14, -1, -1), name: "x", color: "31,230,255" },
+          { end: P(-1, 1, -1), tip: P(-1, 1.14, -1), name: "y", color: "0,255,102" },
+          { end: P(-1, -1, 1), tip: P(-1, -1, 1.14), name: "φ", color: "169,139,255" }
+        ];
+        fxc.lineWidth = 2 * dpr;
+        fxc.font = `${12 * dpr}px "Chakra Petch", sans-serif`;
+        fxc.textAlign = "center";
+        fxc.textBaseline = "middle";
+        for (const ax of axes) {
+          fxc.strokeStyle = `rgba(${ax.color},0.9)`;
+          line(o, ax.end);
+          fxc.fillStyle = `rgb(${ax.color})`;
+          fxc.fillText(ax.name, ax.tip.x, ax.tip.y);
+        }
+
+        // ticks com valores reais
+        if (okSpan) {
+          fxc.font = `${10 * dpr}px "Share Tech Mono", monospace`;
+          fxc.fillStyle = "rgba(160,190,215,0.9)";
+          fxc.textBaseline = "middle";
+          fxc.textAlign = "center";
+          for (const v of tx) { const q = P(norm(v, bounds.minX, dx), -1, -1); fxc.fillText(fmtTick(v, sx), q.x, q.y + 13 * dpr); }
+          fxc.textAlign = "right";
+          for (const v of ty) { const q = P(-1, norm(v, bounds.minY, dy), -1); fxc.fillText(fmtTick(v, sy), q.x - 8 * dpr, q.y); }
+          fxc.textAlign = "left";
+          for (const v of tp) { const q = P(-1, -1, norm(v, bounds.minPhi, dp)); fxc.fillText(fmtTick(v, sp), q.x + 8 * dpr, q.y + 9 * dpr); }
+        }
+        fxc.textAlign = "start";
+        fxc.textBaseline = "alphabetic";
+      }
+
+      function drawOverlay(mx, my) {
+        const W = fxCanvas.width, H = fxCanvas.height;
+        if (!W || !H) return;
+        const dpr = window.devicePixelRatio || 1;
+        fxc.clearRect(0, 0, W, H);
+
+        const g = fxc.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.78);
+        g.addColorStop(0, "rgba(2,4,10,0)");
+        g.addColorStop(1, "rgba(2,4,10,0.6)");
+        fxc.fillStyle = g;
+        fxc.fillRect(0, 0, W, H);
+
+        const has = framesList.length > 0 && Number.isFinite(bounds.minX);
+
+        if (has && mode3d) {
+          draw3DOverlay(W, H, dpr);
+        } else if (has) {
+          const dx = bounds.maxX - bounds.minX, dy = bounds.maxY - bounds.minY;
+          const toPx = (x) => ((((x - bounds.minX) / dx) * 2 - 1) * 0.92 + 1) / 2 * W;
+          const toPy = (y) => (1 - ((((y - bounds.minY) / dy) * 2 - 1) * 0.92 + 1) / 2) * H;
+          if (dx > 1e-9 && dy > 1e-9) {
+            fxc.font = `${10.5 * dpr}px "Share Tech Mono", monospace`;
+            fxc.lineWidth = 1;
+            const sx = niceStep(dx, 7), sy = niceStep(dy, 5);
+            const decX = Math.min(8, Math.max(0, -Math.floor(Math.log10(sx)))), decY = Math.min(8, Math.max(0, -Math.floor(Math.log10(sy))));
+            fxc.fillStyle = "rgba(134,163,192,0.85)";
+            let count = 0;
+            for (let x = Math.ceil(bounds.minX / sx) * sx; x <= bounds.maxX && count < 40; x += sx, count++) {
+              const px = Math.round(toPx(x)) + 0.5;
+              fxc.strokeStyle = "rgba(120,230,255,0.07)";
+              fxc.beginPath(); fxc.moveTo(px, 0); fxc.lineTo(px, H); fxc.stroke();
+              fxc.fillText(x.toFixed(decX), px + 4 * dpr, H - 7 * dpr);
+            }
+            count = 0;
+            for (let y = Math.ceil(bounds.minY / sy) * sy; y <= bounds.maxY && count < 40; y += sy, count++) {
+              const py = Math.round(toPy(y)) + 0.5;
+              fxc.strokeStyle = "rgba(120,230,255,0.07)";
+              fxc.beginPath(); fxc.moveTo(0, py); fxc.lineTo(W, py); fxc.stroke();
+              fxc.fillText(y.toFixed(decY), 8 * dpr, py - 4 * dpr);
+            }
+          }
+        }
+
+        // reticulas de canto
+        const m = 10 * dpr, L = 20 * dpr;
+        fxc.strokeStyle = "rgba(31,230,255,0.7)";
+        fxc.lineWidth = 1.5 * dpr;
+        fxc.beginPath();
+        fxc.moveTo(m, m + L); fxc.lineTo(m, m); fxc.lineTo(m + L, m);
+        fxc.moveTo(W - m - L, m); fxc.lineTo(W - m, m); fxc.lineTo(W - m, m + L);
+        fxc.moveTo(m, H - m - L); fxc.lineTo(m, H - m); fxc.lineTo(m + L, H - m);
+        fxc.moveTo(W - m - L, H - m); fxc.lineTo(W - m, H - m); fxc.lineTo(W - m, H - m - L);
+        fxc.stroke();
+
+        // mira (apenas na vista 2D)
+        if (has && !mode3d && mx != null && my != null) {
+          fxc.strokeStyle = "rgba(31,230,255,0.45)";
+          fxc.lineWidth = dpr;
+          fxc.setLineDash([4 * dpr, 4 * dpr]);
+          fxc.beginPath(); fxc.moveTo(mx, 0); fxc.lineTo(mx, H); fxc.moveTo(0, my); fxc.lineTo(W, my); fxc.stroke();
+          fxc.setLineDash([]);
+          fxc.beginPath(); fxc.arc(mx, my, 6 * dpr, 0, Math.PI * 2); fxc.stroke();
+        }
+      }
+
+      function updateChrome() {
+        const has = framesList.length > 0 && Number.isFinite(bounds.minX);
+        canvasBox.classList.toggle("has-data", has);
+        if (has) {
+          legMax.textContent = bounds.maxPhi.toFixed(4);
+          legMin.textContent = bounds.minPhi.toFixed(4);
+        }
+        drawOverlay(mouse.x, mouse.y);
+      }
+
+      // Lê a posição do cursor em unidades dos dados (inverso da projeção linear)
+      function updateCursorRead(rect) {
+        if (mode3d) { canvasBox.classList.remove("hover"); return; }
+        if (!framesList.length || !Number.isFinite(bounds.minX) || mouse.x == null) { canvasBox.classList.remove("hover"); return; }
+        const dpr = window.devicePixelRatio || 1;
+        const fx = (mouse.x / dpr / rect.width) * 2 - 1;
+        const fy = 1 - (mouse.y / dpr / rect.height) * 2;
+        const nx = fx / 0.92, ny = fy / 0.92;
+        if (Math.abs(nx) > 1 || Math.abs(ny) > 1) { canvasBox.classList.remove("hover"); return; }
+        const x = bounds.minX + ((nx + 1) / 2) * (bounds.maxX - bounds.minX);
+        const y = bounds.minY + ((ny + 1) / 2) * (bounds.maxY - bounds.minY);
+        cursorRead.textContent = `x ${x.toFixed(6)}   y ${y.toFixed(6)}`;
+        canvasBox.classList.add("hover");
+      }
+
+      // --- Leitura Assíncrona em Blocos (File.slice) ---
+      async function loadCSVFile(file) {
+        if (!file) return;
+        resetState();
+
+        cancelRequested = false;
+        btnCancel.disabled = false;
+        btnAdd.disabled = true;
+        document.body.classList.add("busy");
+
+        metaFile.textContent = file.name;
+        metaSize.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+        if (file.size === 0) {
+          setStatus("Falha ao ler CSV: O arquivo está vazio (0 bytes).", "err");
+          document.body.classList.remove("busy");
+          btnCancel.disabled = true;
+          btnAdd.disabled = false;
+          return;
+        }
+
+        const maxRows = Math.max(100, parseInt(maxRowsInput.value, 10) || 500000);
+        const stride = Math.max(1, parseInt(frameStrideInput.value, 10) || 1);
+
+        const frameBuckets = new Map(); // frameId -> objeto temporário com arrays
+        let colMap = null;
+        let leftover = "";
+        let offset = 0;
+        let rowsIngested = 0;
+        let hitLimit = false;
+
+        setStatus("Lendo cabeçalho e blocos do CSV...", "");
+
+        try {
+          while (offset < file.size) {
+            if (cancelRequested) {
+              setStatus("Leitura cancelada pelo usuário.", "err");
+              break;
+            }
+
+            const sliceEnd = Math.min(offset + CHUNK_SIZE, file.size);
+            const chunkText = await file.slice(offset, sliceEnd).text();
+            offset = sliceEnd;
+
+            const combined = leftover + chunkText;
+            const lines = combined.split(/\r?\n/);
+
+            // Mantém a última linha incompleta se não chegamos ao fim do arquivo
+            if (offset < file.size) {
+              leftover = lines.pop() ?? "";
+            } else {
+              leftover = "";
+            }
+
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i].trim();
+              if (!line) continue;
+
+              const parts = line.split(",");
+
+              if (!colMap) {
+                colMap = resolveColumnMap(parts);
+                metaCols.textContent = colMap.cols.join(", ");
+                continue;
+              }
+
+              if (rowsIngested >= maxRows) {
+                hitLimit = true;
+                break;
+              }
+
+              const frameId = parseInt(parts[colMap.idxFrame], 10);
+              const xVal = parseFloat(parts[colMap.idxX]);
+              const yVal = parseFloat(parts[colMap.idxY]);
+              const phiVal = parseFloat(parts[colMap.idxPhi]);
+
+              if (Number.isNaN(frameId) || Number.isNaN(xVal) || Number.isNaN(yVal) || Number.isNaN(phiVal)) {
+                continue;
+              }
+
+              // Filtra por passo de frame se stride > 1
+              if (stride > 1 && Math.abs(frameId) % stride !== 0) {
+                continue;
+              }
+
+              const pIdVal = colMap.idxPid !== -1 ? (parts[colMap.idxPid] ?? "").trim() : String(rowsIngested);
+              const hashVal = colMap.idxHash !== -1 ? (parts[colMap.idxHash] ?? "").trim() : "";
+
+              let bucket = frameBuckets.get(frameId);
+              if (!bucket) {
+                bucket = {
+                  frameId,
+                  pIds: [],
+                  xs: [],
+                  ys: [],
+                  phis: [],
+                  hashes: []
+                };
+                frameBuckets.set(frameId, bucket);
+              }
+
+              bucket.pIds.push(pIdVal);
+              bucket.xs.push(xVal);
+              bucket.ys.push(yVal);
+              bucket.phis.push(phiVal);
+              bucket.hashes.push(hashVal);
+
+              if (xVal < bounds.minX) bounds.minX = xVal;
+              if (xVal > bounds.maxX) bounds.maxX = xVal;
+              if (yVal < bounds.minY) bounds.minY = yVal;
+              if (yVal > bounds.maxY) bounds.maxY = yVal;
+              if (phiVal < bounds.minPhi) bounds.minPhi = phiVal;
+              if (phiVal > bounds.maxPhi) bounds.maxPhi = phiVal;
+
+              rowsIngested++;
+            }
+
+            setProgress((offset / file.size) * 100);
+            updateSummaryUI(rowsIngested);
+
+            if (hitLimit) {
+              break;
+            }
+
+            // Cede controle ao evento de UI/cancelamento
+            await new Promise((r) => setTimeout(r, 0));
+          }
+
+          if (!colMap && !cancelRequested) {
+            throw new Error("Não foi possível identificar o cabeçalho no arquivo.");
+          }
+
+          // Converte buckets em lista ordenada por frameId com TypedArrays
+          const sortedIds = Array.from(frameBuckets.keys()).sort((a, b) => a - b);
+          framesList = sortedIds.map((fid) => {
+            const b = frameBuckets.get(fid);
+            return {
+              frameId: b.frameId,
+              pIds: b.pIds,
+              xs: Float32Array.from(b.xs),
+              ys: Float32Array.from(b.ys),
+              phis: Float32Array.from(b.phis),
+              hashes: b.hashes,
+              count: b.xs.length
+            };
+          });
+
+          updateSummaryUI(rowsIngested);
+          setProgress(100);
+
+          if (framesList.length > 0) {
+            frameSlider.min = "0";
+            frameSlider.max = String(framesList.length - 1);
+            frameSlider.value = "0";
+            frameSlider.disabled = false;
+            btnPlay.disabled = false;
+            currentFrameIndex = 0;
+            renderFrame(0);
+            const noteLimit = hitLimit ? ` (limite de ${maxRows.toLocaleString("pt-BR")} linhas atingido)` : "";
+            setStatus(`Concluído: ${rowsIngested.toLocaleString("pt-BR")} linhas em ${framesList.length} frames${noteLimit}.`, "ok");
+          } else if (!cancelRequested) {
+            setStatus("Nenhuma linha numérica válida encontrada após o cabeçalho.", "err");
+          }
+        } catch (err) {
+          setStatus(`Falha ao ler CSV: ${err.message || err}`, "err");
+        } finally {
+          btnCancel.disabled = true;
+          btnAdd.disabled = false;
+          csvInput.value = "";
+          document.body.classList.remove("busy");
+        }
+      }
+
+      // --- Eventos ---
+      btnAdd.addEventListener("click", () => csvInput.click());
+      csvInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) loadCSVFile(file);
+      });
+
+      btnCancel.addEventListener("click", () => {
+        cancelRequested = true;
+      });
+
+      frameSlider.addEventListener("input", (e) => {
+        stopPlayback();
+        currentFrameIndex = parseInt(e.target.value, 10) || 0;
+        renderFrame(currentFrameIndex);
+      });
+
+      btnPlay.addEventListener("click", () => {
+        if (!framesList.length) return;
+        if (isPlaying) {
+          stopPlayback();
+        } else {
+          isPlaying = true;
+          btnPlay.textContent = "Pause";
+          playTimer = setInterval(() => {
+            currentFrameIndex = (currentFrameIndex + 1) % framesList.length;
+            frameSlider.value = String(currentFrameIndex);
+            renderFrame(currentFrameIndex);
+          }, 80);
+        }
+      });
+
+      pointSizeInput.addEventListener("input", () => {
+        renderFrame(currentFrameIndex);
+      });
+
+      window.addEventListener("resize", () => {
+        renderFrame(currentFrameIndex);
+      });
+
+      canvasBox.addEventListener("mousemove", (e) => {
+        if (mode3d) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        mouse.x = (e.clientX - rect.left) * dpr;
+        mouse.y = (e.clientY - rect.top) * dpr;
+        if (!mouse.raf) {
+          mouse.raf = requestAnimationFrame(() => {
+            mouse.raf = 0;
+            drawOverlay(mouse.x, mouse.y);
+            updateCursorRead(canvas.getBoundingClientRect());
+          });
+        }
+      });
+      canvasBox.addEventListener("mouseleave", () => {
+        mouse.x = null; mouse.y = null;
+        canvasBox.classList.remove("hover");
+        drawOverlay(null, null);
+      });
+
+      // --- Vista 2D/3D e camera orbital ---
+      const btn2d = document.getElementById("btn2d");
+      const btn3d = document.getElementById("btn3d");
+      const btnSpin = document.getElementById("btnSpin");
+      const btnReset = document.getElementById("btnReset");
+      const viewTools = document.getElementById("viewTools");
+      const pointers = new Map();
+      let pinchDist = 0;
+      let renderPending = false;
+
+      function requestRender() {
+        if (renderPending) return;
+        renderPending = true;
+        requestAnimationFrame(() => { renderPending = false; renderFrame(currentFrameIndex); });
+      }
+
+      function setMode(is3d) {
+        mode3d = is3d;
+        canvasBox.classList.toggle("mode3d", is3d);
+        btn3d.classList.toggle("on", is3d); btn3d.setAttribute("aria-pressed", String(is3d));
+        btn2d.classList.toggle("on", !is3d); btn2d.setAttribute("aria-pressed", String(!is3d));
+        mouse.x = null; mouse.y = null;
+        canvasBox.classList.remove("hover", "dragging");
+        pointers.clear();
+        requestRender();
+      }
+
+      function resetCamera() {
+        cam.yaw = CAM_DEFAULT.yaw; cam.pitch = CAM_DEFAULT.pitch; cam.dist = CAM_DEFAULT.dist;
+        lastInteract = performance.now();
+        requestRender();
+      }
+
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+      btn2d.addEventListener("click", () => setMode(false));
+      btn3d.addEventListener("click", () => setMode(true));
+      btnReset.addEventListener("click", resetCamera);
+      btnSpin.classList.toggle("on", cam.spin);
+      btnSpin.setAttribute("aria-pressed", String(cam.spin));
+      btnSpin.addEventListener("click", () => {
+        cam.spin = !cam.spin;
+        btnSpin.classList.toggle("on", cam.spin);
+        btnSpin.setAttribute("aria-pressed", String(cam.spin));
+      });
+
+      canvasBox.addEventListener("pointerdown", (e) => {
+        if (!mode3d || viewTools.contains(e.target)) return;
+        canvasBox.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        canvasBox.classList.add("dragging");
+        lastInteract = performance.now();
+        if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        }
+      });
+      canvasBox.addEventListener("pointermove", (e) => {
+        if (!mode3d || !pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        const dxp = e.clientX - prev.x, dyp = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        lastInteract = performance.now();
+        if (pointers.size === 1) {
+          cam.yaw += dxp * 0.008;
+          cam.pitch = clamp(cam.pitch + dyp * 0.008, -1.45, 1.45);
+        } else if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (pinchDist > 0 && d > 0) cam.dist = clamp(cam.dist * (pinchDist / d), 1.8, 9);
+          pinchDist = d;
+        }
+        requestRender();
+      });
+      const endPointer = (e) => {
+        pointers.delete(e.pointerId);
+        if (!pointers.size) canvasBox.classList.remove("dragging");
+        pinchDist = 0;
+        lastInteract = performance.now();
+      };
+      canvasBox.addEventListener("pointerup", endPointer);
+      canvasBox.addEventListener("pointercancel", endPointer);
+      canvasBox.addEventListener("wheel", (e) => {
+        if (!mode3d) return;
+        e.preventDefault();
+        cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.0012), 1.8, 9);
+        lastInteract = performance.now();
+        requestRender();
+      }, { passive: false });
+      canvasBox.addEventListener("dblclick", (e) => {
+        if (mode3d && !viewTools.contains(e.target)) resetCamera();
+      });
+
+      // Giro automático suave (para quando o usuário interage)
+      let lastSpinT = performance.now();
+      function spinLoop(now) {
+        const dt = Math.min(0.05, (now - lastSpinT) / 1000);
+        lastSpinT = now;
+        if (mode3d && cam.spin && framesList.length && !pointers.size && now - lastInteract > 2500 && !document.hidden) {
+          cam.yaw += dt * 0.3;
+          renderFrame(currentFrameIndex);
+        }
+        requestAnimationFrame(spinLoop);
+      }
+      requestAnimationFrame(spinLoop);
+
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => renderFrame(currentFrameIndex)).observe(canvasBox);
+      }
+
+      try {
+        initWebGL();
+        resizeCanvas();
+        renderFrame(0);
+      } catch (e) {
+        setStatus(e.message || String(e), "err");
+      }
+    })();
+  </script>
+</body>
+</html>
